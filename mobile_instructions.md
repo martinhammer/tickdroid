@@ -35,7 +35,13 @@ Use **HTTP Basic Auth** with a Nextcloud **app password** (NOT the user's login 
 
 App passwords can be revoked per-device without affecting the user's main password. If a request returns `401`, treat credentials as invalid and prompt re-entry.
 
-> There is also a "Login Flow v2" poll-based flow (`/index.php/login/v2`) if you want to avoid having users paste tokens — recommended for production UX. See [Nextcloud login flow docs](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/LoginFlow/index.html). Out of scope for this doc, but worth implementing.
+> There is also a "Login Flow v2" poll-based flow (`/index.php/login/v2`) — now **implemented**
+> (see `LoginFlowV2Client` / `AuthViewModel.startBrowserLogin`): the app asks the server for a
+> grant URL in an in-app WebView (SSO/2FA friendly — no password enters the app; the WebView
+> closes itself once granted), with "Open in browser" fallback, and polls the poll endpoint
+> until the grant delivers an app password. The pasted-app-password
+> path is kept as a fallback for servers/ admins who prefer it.
+> See [Nextcloud login flow docs](https://docs.nextcloud.com/server/latest/developer_manual/client_apis/LoginFlow/index.html).
 
 ### Required headers
 
@@ -535,7 +541,7 @@ If any of those return HTML, you forgot `OCS-APIRequest: true`.
 - [ ] Gate `counterIncrement` / `syncDelta` code paths on capability flags so the app upgrades behavior automatically against newer backends
 
 Nice-to-have:
-- [ ] Nextcloud Login Flow v2 instead of pasted app password
+- [x] Nextcloud Login Flow v2 instead of pasted app password
 - [ ] Widget for today's boolean tracks
 - [ ] Export/import UI using `GET /api/export` and `POST /api/import/json`
 - [ ] Notification/daily reminder (purely client-side)

@@ -31,10 +31,8 @@ class AuthRepository @Inject constructor(
     }
 
     /**
-     * Login Flow v2 placeholder. v1 uses the pasted-app-password path via [signIn].
-     * See mobile_instructions.md §1.
+     * Login Flow v2 is implemented: browser-based sign-in lives in
+     * [com.martinhammer.tickdroid.ui.auth.AuthViewModel.startBrowserLogin], which uses
+     * [LoginFlowV2Client] and enters via [signIn] once the grant delivers an app password.
      */
-    @Suppress("unused")
-    fun beginLoginFlowV2(): Nothing =
-        TODO("Login Flow v2 not implemented in v1")
 }
