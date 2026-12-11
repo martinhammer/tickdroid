@@ -20,6 +20,7 @@ import com.martinhammer.tickdroid.ui.journal.JournalScreen
 import com.martinhammer.tickdroid.ui.today.TodayScreen
 import com.martinhammer.tickdroid.ui.settings.AccountSettingsScreen
 import com.martinhammer.tickdroid.ui.settings.AppSettingsScreen
+import com.martinhammer.tickdroid.ui.settings.GoalScreen
 import com.martinhammer.tickdroid.ui.settings.TrackDetailScreen
 import com.martinhammer.tickdroid.ui.settings.TracksSettingsScreen
 import androidx.navigation.NavType
@@ -35,8 +36,10 @@ object Routes {
     const val SETTINGS_APP = "settings/app"
     const val SETTINGS_TRACKS = "settings/tracks"
     const val SETTINGS_TRACK_DETAIL = "settings/tracks/{localId}"
+    const val SETTINGS_TRACK_GOAL = "settings/tracks/{localId}/goal"
     const val ABOUT = "about"
     fun trackDetail(localId: Long): String = "settings/tracks/$localId"
+    fun trackGoal(localId: Long): String = "settings/tracks/$localId/goal"
 }
 
 /** Navigation result: the server id of a track the track screen has just archived. */
@@ -155,7 +158,14 @@ private fun TickdroidNav(authState: AuthState) {
                     navController.previousBackStackEntry?.savedStateHandle?.set(JUST_ARCHIVED, serverId)
                     navController.popBackStack()
                 },
+                onOpenGoal = { localId -> navController.navigate(Routes.trackGoal(localId)) },
             )
+        }
+        composable(
+            route = Routes.SETTINGS_TRACK_GOAL,
+            arguments = listOf(navArgument("localId") { type = NavType.LongType }),
+        ) {
+            GoalScreen(onBack = { navController.popBackStack() })
         }
     }
 }

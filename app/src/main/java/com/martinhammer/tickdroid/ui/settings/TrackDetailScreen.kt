@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -30,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Edit
@@ -57,6 +60,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,7 +76,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martinhammer.tickdroid.domain.Track
 import com.martinhammer.tickdroid.domain.TrackColor
 import com.martinhammer.tickdroid.domain.TrackPrefs
+import com.martinhammer.tickdroid.ui.common.GOAL_LABEL
+import com.martinhammer.tickdroid.ui.common.GoalStatus
 import com.martinhammer.tickdroid.ui.common.MaxContentWidth
+import com.martinhammer.tickdroid.ui.common.goalLineText
+import com.martinhammer.tickdroid.ui.common.goalRowText
+import com.martinhammer.tickdroid.ui.common.goalTargetInlineContent
+import com.martinhammer.tickdroid.ui.common.rememberGoalText
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,6 +90,7 @@ import kotlinx.coroutines.launch
 fun TrackDetailScreen(
     onBack: () -> Unit,
     onArchived: (serverId: Long) -> Unit = { onBack() },
+    onOpenGoal: (localId: Long) -> Unit = {},
     viewModel: TrackDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -193,6 +209,8 @@ fun TrackDetailScreen(
                     archiveSupported = state.archiveSupported,
                     onArchive = { showArchive = true },
                     onOfflineTap = offlineToast,
+                    goal = state.goal,
+                    onOpenGoal = { onOpenGoal(track.localId) },
                     typeSettings = state.typeSettings,
                     typeActions = TypeSettingsActions(
                         onChangeUnit = { if (online) showUnit = true else offlineToast() },
@@ -328,6 +346,8 @@ internal fun TrackDetailContent(
     onArchive: () -> Unit = {},
     typeSettings: TypeSettingsState = TypeSettingsState(),
     typeActions: TypeSettingsActions = TypeSettingsActions(),
+    goal: GoalStatus? = null,
+    onOpenGoal: () -> Unit = {},
 ) {
     val unsynced = track.serverId == null
 
@@ -370,6 +390,13 @@ internal fun TrackDetailContent(
                 actions = typeActions,
                 onOfflineTap = onOfflineTap,
             )
+            Spacer(Modifier.height(24.dp))
+        }
+
+        // Also while the track awaits its first sync (decision 10l), and offline: the screen
+        // shows the goal, greyed changes.
+        if (goal != null) {
+            GoalRow(track = track, status = goal, onClick = onOpenGoal)
             Spacer(Modifier.height(24.dp))
         }
 
@@ -437,6 +464,53 @@ internal fun TrackDetailContent(
                 Text("Delete track")
             }
         }
+    }
+}
+
+/**
+ * "Goal" with the goal under it (figure D, G1): the target and the sentence, "No goal yet", "No
+ * active goal" or "Goal: Tickdroid update required", and a chevron. Opens the Goal screen.
+ */
+@Composable
+private fun GoalRow(track: Track, status: GoalStatus, onClick: () -> Unit) {
+    val goalText = rememberGoalText()
+    val words = goalRowText(status, track, goalText)
+    val variant = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .widthIn(max = MaxContentWidth)
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = "$GOAL_LABEL, $words"
+                role = Role.Button
+                onClick(label = "open the goal") { onClick(); true }
+            }
+            .padding(vertical = 4.dp)
+            .testTag("goalRow"),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(GOAL_LABEL, style = MaterialTheme.typography.bodyLarge)
+            val line = goalLineText(status, track, goalText)
+            if (line != null) {
+                Text(
+                    line,
+                    inlineContent = goalTargetInlineContent(variant),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = variant,
+                )
+            } else {
+                Text(words, style = MaterialTheme.typography.bodyMedium, color = variant)
+            }
+        }
+        Spacer(Modifier.width(16.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = variant,
+        )
     }
 }
 

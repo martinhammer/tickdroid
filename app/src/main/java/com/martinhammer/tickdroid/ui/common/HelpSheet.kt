@@ -12,15 +12,28 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+
+/** A help paragraph; its [lead] ("Periods.") is drawn bold before the [text], as the web's. */
+internal data class HelpParagraph(val text: String, val lead: String? = null)
 
 /**
  * "How to use Tickdroid", opened from "?" on the Journal and on Today. The two sheets share
  * their title and every sentence but the notes one, so they live here together and stay aligned.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HelpSheet(paragraphs: List<String>, onDismiss: () -> Unit) {
+    HelpSheet(title = HelpTitle, paragraphs = paragraphs.map { HelpParagraph(it) }, onDismiss = onDismiss)
+}
+
+/** A help sheet with its own [title] ("About goals", decision 10i). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun HelpSheet(title: String, paragraphs: List<HelpParagraph>, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -32,10 +45,17 @@ internal fun HelpSheet(paragraphs: List<String>, onDismiss: () -> Unit) {
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp),
         ) {
-            Text(HelpTitle, style = MaterialTheme.typography.headlineSmall)
+            Text(title, style = MaterialTheme.typography.headlineSmall)
             paragraphs.forEach { paragraph ->
                 Spacer(Modifier.height(12.dp))
-                Text(paragraph, style = MaterialTheme.typography.bodyMedium)
+                val text = buildAnnotatedString {
+                    if (paragraph.lead != null) {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(paragraph.lead) }
+                        append(" ")
+                    }
+                    append(paragraph.text)
+                }
+                Text(text, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

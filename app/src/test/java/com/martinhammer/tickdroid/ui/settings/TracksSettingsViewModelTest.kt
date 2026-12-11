@@ -1,6 +1,14 @@
 package com.martinhammer.tickdroid.ui.settings
 
 import com.martinhammer.tickdroid.data.network.NetworkMonitor
+import com.martinhammer.tickdroid.data.repository.GoalRepository
+import com.martinhammer.tickdroid.data.time.Clock
+import com.martinhammer.tickdroid.domain.Comparison
+import com.martinhammer.tickdroid.domain.Goal
+import com.martinhammer.tickdroid.domain.GoalPeriod
+import com.martinhammer.tickdroid.domain.GoalVersion
+import com.martinhammer.tickdroid.domain.PeriodUnit
+import com.martinhammer.tickdroid.ui.common.GoalStatus
 import com.martinhammer.tickdroid.data.repository.TrackPrefsRepository
 import com.martinhammer.tickdroid.data.repository.TrackRepository
 import com.martinhammer.tickdroid.data.sync.ServerFeatures
@@ -43,8 +51,10 @@ class TracksSettingsViewModelTest {
     private val online = MutableStateFlow(true)
     private val trackRepository = mockk<TrackRepository> { every { observeAllTracks() } returns tracks }
     private val archiveFlag = MutableStateFlow(true)
+    private val goalsFlag = MutableStateFlow(true)
     private val serverFeatures = mockk<ServerFeatures> {
         every { archivedTracks } returns archiveFlag
+        every { goals } returns goalsFlag
         every { numberTracks } returns MutableStateFlow(false)
         every { choiceTracks } returns MutableStateFlow(false)
     }
@@ -52,6 +62,9 @@ class TracksSettingsViewModelTest {
         every { observeAll() } returns MutableStateFlow(emptyMap<Long, TrackPrefs>())
     }
     private val networkMonitor = mockk<NetworkMonitor> { every { isOnline } returns online }
+    private val goalMap = MutableStateFlow<Map<Long, Goal>>(emptyMap())
+    private val goalRepository = mockk<GoalRepository> { every { observeGoals() } returns goalMap }
+    private val clock = mockk<Clock> { every { today() } returns LocalDate.of(2026, 12, 9) }
     private val editor = mockk<TrackEditor>()
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -61,7 +74,7 @@ class TracksSettingsViewModelTest {
     private class Harness(val vm: TracksSettingsViewModel, val events: List<TracksSettingsEvent>)
 
     private fun TestScope.harness(): Harness {
-        val vm = TracksSettingsViewModel(trackRepository, prefsRepository, networkMonitor, editor, serverFeatures)
+        val vm = TracksSettingsViewModel(trackRepository, prefsRepository, networkMonitor, editor, serverFeatures, goalRepository, clock)
         val events = mutableListOf<TracksSettingsEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.online.collect {} }
@@ -288,5 +301,22 @@ class TracksSettingsViewModelTest {
         coVerify(exactly = 0) { editor.delete(any()) }
         answer.complete(TrackChange.Failed("x"))
         assertNull(h.vm.state.value.restoringServerId)
+    }
+
+    @Test fun `active rows carry their goal, archived rows none`() = runTest {
+        val version = GoalVersion(
+            serverId = 70, comparison = Comparison.AtLeast, value = 5, value2 = null, aggregate = null,
+            period = GoalPeriod.of(PeriodUnit.Week, 1), options = emptyList(),
+            since = LocalDate.of(2026, 11, 30), until = null,
+        )
+        tracks.value = listOf(track(1), track(2).copy(archivedAt = LocalDate.of(2026, 12, 1)))
+        goalMap.value = mapOf(1L to Goal(7, 1, listOf(version)), 2L to Goal(8, 2, listOf(version.copy(serverId = 80))))
+        val vm = TracksSettingsViewModel(trackRepository, prefsRepository, networkMonitor, editor, serverFeatures, goalRepository, clock)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        assertTrue(vm.state.value.rows.single().goal is GoalStatus.Current)
+        assertNull(vm.state.value.archived.single().goal)
+
+        goalsFlag.value = false
+        assertNull(vm.state.value.rows.single().goal)
     }
 }
