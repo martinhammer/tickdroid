@@ -122,4 +122,18 @@ class NumberValueTest {
         assertEquals("A", shortLabel("a", ::emoji))
         assertEquals("", shortLabel("  ", ::emoji))
     }
+
+    @Test fun `numberFromWireLong reads past the tick limit, exactly`() {
+        assertEquals(4_294_967_294_000L, numberFromWireLong(JsonPrimitive(4294967294)))
+        assertEquals(10_400L, numberFromWireLong(JsonPrimitive(10.4)))
+        assertEquals(-1_500L, numberFromWireLong(JsonPrimitive(-1.5)))
+        assertEquals(null, numberFromWireLong(JsonPrimitive(1.2345)))
+        assertEquals(null, numberFromWireLong(JsonPrimitive("abc")))
+        assertEquals(null, numberFromWireLong(JsonNull))
+    }
+
+    @Test fun `formatNumber on a Long groups and rounds as on an Int`() {
+        assertEquals("4,294,967.3", formatNumber(4_294_967_294L, 1, java.util.Locale.UK, grouping = true))
+        assertEquals(formatNumber(10_450, 1, java.util.Locale.UK, true), formatNumber(10_450L, 1, java.util.Locale.UK, true))
+    }
 }

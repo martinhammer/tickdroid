@@ -57,4 +57,11 @@ class ServerFeaturesTest {
         assertFalse(choiceTracksFlag(null))
         assertFalse(numberTracksFlag(TickbuddyCapability(features = mapOf("numberTracks" to false))))
     }
+
+    @Test fun `the goals flag is true only when the flag is true`() {
+        assertTrue(goalsFlag(TickbuddyCapability(features = mapOf("goals" to true))))
+        assertFalse(goalsFlag(null))
+        assertFalse(goalsFlag(TickbuddyCapability(version = "3.2.0", features = mapOf("stats" to true))))
+        assertFalse(goalsFlag(TickbuddyCapability(features = mapOf("goals" to false))))
+    }
 }

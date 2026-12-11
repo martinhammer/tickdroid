@@ -211,4 +211,46 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun migrate6To7_addsTheGoalTables_keepsEverything() {
+        helper.createDatabase(dbName, 6).use { db ->
+            db.execSQL(
+                "INSERT INTO tracks (localId, serverId, name, type, sortOrder, private, archivedAt, unit, decimalPlaces, " +
+                    "allowNegative, orderedScale, awaitingSync, dirty, deleted, updatedAtLocal) VALUES " +
+                    "(1, 11, 'Gym', 'boolean', 0, 0, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, 0), " +
+                    "(2, 12, 'Mood', 'choice', 1, 0, NULL, NULL, NULL, NULL, 1, 0, 0, 0, 0)",
+            )
+            db.execSQL("INSERT INTO track_options (trackLocalId, place, label) VALUES (2, 1, 'Happy'), (2, 2, 'Sad')")
+            db.execSQL(
+                "INSERT INTO ticks (serverId, trackLocalId, date, value, dirty, deleted, updatedAtLocal, pendingDelta, sentDelta, sentKey) " +
+                    "VALUES (101, 1, '2026-12-01', 1, 1, 0, 0, NULL, NULL, NULL)",
+            )
+            db.execSQL("INSERT INTO track_runs (trackLocalId, asOf, isStreak, length, upToYesterday, maxValue, minValue) VALUES (1, '2026-12-01', 1, 4, 0, 1, NULL)")
+        }
+
+        // Validates the result against 7.json.
+        helper.runMigrationsAndValidate(dbName, 7, true, MIGRATION_6_7).use { db ->
+            db.query("SELECT COUNT(*) FROM tracks").use { c -> c.moveToFirst(); assertEquals(2, c.getInt(0)) }
+            db.query("SELECT label FROM track_options ORDER BY place").use { c ->
+                assertTrue(c.moveToFirst()); assertEquals("Happy", c.getString(0))
+            }
+            db.query("SELECT value, dirty FROM ticks").use { c ->
+                assertTrue(c.moveToFirst()); assertEquals(1, c.getInt(0)); assertEquals(1, c.getInt(1))
+            }
+            db.query("SELECT length FROM track_runs").use { c -> assertTrue(c.moveToFirst()); assertEquals(4, c.getInt(0)) }
+            listOf("goals", "goal_versions", "goal_version_options", "goal_stats", "goal_version_stats").forEach { table ->
+                db.query("SELECT COUNT(*) FROM $table").use { c -> c.moveToFirst(); assertEquals(table, 0, c.getInt(0)) }
+            }
+            // The cascade from tracks reaches a goal's versions and options.
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL("INSERT INTO goals (serverId, trackLocalId) VALUES (5, 2)")
+            db.execSQL(
+                "INSERT INTO goal_versions (serverId, goalServerId, comparison, value, value2, aggregate, periodType, " +
+                    "periodUnit, periodCount, since, until) VALUES (7, 5, 'atLeast', 3, NULL, NULL, 'calendar', 'week', 1, '2026-12-01', NULL)",
+            )
+            db.execSQL("INSERT INTO goal_version_options (versionServerId, place) VALUES (7, 1)")
+            db.execSQL("DELETE FROM tracks WHERE localId = 2")
+            db.query("SELECT COUNT(*) FROM goal_version_options").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        }
+    }
 }

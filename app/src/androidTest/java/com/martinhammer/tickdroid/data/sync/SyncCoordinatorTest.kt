@@ -65,6 +65,8 @@ class SyncCoordinatorTest {
             trackRunDao = db.trackRunDao(),
             clock = mockk(relaxed = true),
             trackOptionDao = db.trackOptionDao(),
+            goalDao = db.goalDao(),
+            goalStatsDao = db.goalStatsDao(),
         )
         coordinator = SyncCoordinator(auth, scheduler, syncManager, db, prefs, widgetStore, serverFeatures)
         coordinator.start()

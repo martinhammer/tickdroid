@@ -85,3 +85,46 @@ private const val TRACK_OPTIONS_SQL =
     "CREATE TABLE IF NOT EXISTS `track_options` (`trackLocalId` INTEGER NOT NULL, `place` INTEGER NOT NULL, " +
         "`label` TEXT NOT NULL, PRIMARY KEY(`trackLocalId`, `place`), FOREIGN KEY(`trackLocalId`) " +
         "REFERENCES `tracks`(`localId`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+
+/**
+ * v6 → v7: goals (Tickbuddy 3.3.0). Five new tables, nothing existing changed, no data changed:
+ * `goals`, `goal_versions`, `goal_version_options` (from `GET /api/goals`) and `goal_stats`,
+ * `goal_version_stats` (from `goals` in stats). The SQL is copied from `app/schemas/…/7.json`
+ * (`createSql`), so it matches what Room checks.
+ */
+internal val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `goals` (`serverId` INTEGER NOT NULL, `trackLocalId` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`serverId`), FOREIGN KEY(`trackLocalId`) REFERENCES `tracks`(`localId`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_goals_trackLocalId` ON `goals` (`trackLocalId`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `goal_versions` (`serverId` INTEGER NOT NULL, `goalServerId` INTEGER NOT NULL, " +
+                "`comparison` TEXT, `value` INTEGER, `value2` INTEGER, `aggregate` TEXT, `periodType` TEXT, " +
+                "`periodUnit` TEXT, `periodCount` INTEGER, `since` TEXT, `until` TEXT, PRIMARY KEY(`serverId`), " +
+                "FOREIGN KEY(`goalServerId`) REFERENCES `goals`(`serverId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_goal_versions_goalServerId` ON `goal_versions` (`goalServerId`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `goal_version_options` (`versionServerId` INTEGER NOT NULL, " +
+                "`place` INTEGER NOT NULL, PRIMARY KEY(`versionServerId`, `place`), FOREIGN KEY(`versionServerId`) " +
+                "REFERENCES `goal_versions`(`serverId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `goal_stats` (`goalServerId` INTEGER NOT NULL, `trackLocalId` INTEGER NOT NULL, " +
+                "`asOf` TEXT NOT NULL, `versionServerId` INTEGER, `periodFrom` TEXT, `periodTo` TEXT, " +
+                "`progress` INTEGER, `state` TEXT, `remaining` INTEGER, `daysLeft` INTEGER, `runIsStreak` INTEGER, " +
+                "`runLength` INTEGER, `periodsMet` INTEGER NOT NULL, `periodsEvaluated` INTEGER NOT NULL, " +
+                "`windowFrom` TEXT, `base` INTEGER, PRIMARY KEY(`goalServerId`), FOREIGN KEY(`trackLocalId`) " +
+                "REFERENCES `tracks`(`localId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_goal_stats_trackLocalId` ON `goal_stats` (`trackLocalId`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `goal_version_stats` (`versionServerId` INTEGER NOT NULL, " +
+                "`goalServerId` INTEGER NOT NULL, `periodsMet` INTEGER NOT NULL, `periodsEvaluated` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`versionServerId`))",
+        )
+    }
+}

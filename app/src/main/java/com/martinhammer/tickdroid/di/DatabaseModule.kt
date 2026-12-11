@@ -2,10 +2,13 @@ package com.martinhammer.tickdroid.di
 
 import android.content.Context
 import androidx.room.Room
+import com.martinhammer.tickdroid.data.local.GoalDao
+import com.martinhammer.tickdroid.data.local.GoalStatsDao
 import com.martinhammer.tickdroid.data.local.MIGRATION_2_3
 import com.martinhammer.tickdroid.data.local.MIGRATION_3_4
 import com.martinhammer.tickdroid.data.local.MIGRATION_4_5
 import com.martinhammer.tickdroid.data.local.MIGRATION_5_6
+import com.martinhammer.tickdroid.data.local.MIGRATION_6_7
 import com.martinhammer.tickdroid.data.local.NoteDao
 import com.martinhammer.tickdroid.data.local.TickDao
 import com.martinhammer.tickdroid.data.local.TickdroidDatabase
@@ -28,7 +31,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): TickdroidDatabase =
         Room.databaseBuilder(context, TickdroidDatabase::class.java, TickdroidDatabase.NAME)
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .build()
 
     @Provides
@@ -48,4 +51,10 @@ object DatabaseModule {
 
     @Provides
     fun provideTrackOptionDao(db: TickdroidDatabase): TrackOptionDao = db.trackOptionDao()
+
+    @Provides
+    fun provideGoalDao(db: TickdroidDatabase): GoalDao = db.goalDao()
+
+    @Provides
+    fun provideGoalStatsDao(db: TickdroidDatabase): GoalStatsDao = db.goalStatsDao()
 }
