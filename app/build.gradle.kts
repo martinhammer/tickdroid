@@ -66,6 +66,10 @@ android {
     sourceSets {
         // MigrationTestHelper reads the exported Room schemas as test assets.
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
+        // Test code both suites run: the goal-text fixture runner, through the JVM's formatter
+        // and through the phone's ICU.
+        getByName("test").kotlin.directories.add("$projectDir/src/sharedTest/java")
+        getByName("androidTest").kotlin.directories.add("$projectDir/src/sharedTest/java")
     }
     packaging {
         resources {
