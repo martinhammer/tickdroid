@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import com.martinhammer.tickdroid.data.repository.GoalRepository
 import java.time.LocalDate
 
 /**
@@ -75,6 +76,7 @@ class TodayOpenDayTest {
             mockk<ServerFeatures> {
                 every { notes } returns MutableStateFlow(true)
                 every { stats } returns MutableStateFlow(true)
+                every { goals } returns MutableStateFlow(false)
             },
             mockk<NetworkMonitor> { every { isOnline } returns MutableStateFlow(true) },
             mockk<UiPreferences> {
@@ -82,6 +84,7 @@ class TodayOpenDayTest {
                 every { editableDays } returns MutableStateFlow(EditableDays.Default)
             },
             clock,
+            mockk<GoalRepository>(),
         )
     }
 

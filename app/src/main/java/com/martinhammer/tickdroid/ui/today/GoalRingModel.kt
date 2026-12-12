@@ -1,0 +1,142 @@
+package com.martinhammer.tickdroid.ui.today
+
+import com.martinhammer.tickdroid.data.repository.TickKey
+import com.martinhammer.tickdroid.domain.Aggregate
+import com.martinhammer.tickdroid.domain.Comparison
+import com.martinhammer.tickdroid.domain.Goal
+import com.martinhammer.tickdroid.domain.GoalFields
+import com.martinhammer.tickdroid.domain.GoalMeasure
+import com.martinhammer.tickdroid.domain.GoalStanding
+import com.martinhammer.tickdroid.domain.GoalState
+import com.martinhammer.tickdroid.domain.GoalVersion
+import com.martinhammer.tickdroid.domain.Tick
+import com.martinhammer.tickdroid.domain.Track
+import com.martinhammer.tickdroid.domain.TrackType
+import java.time.LocalDate
+
+// What a Today row's goal ring shows (D1, D5, decisions 3 to 7). Pure and JVM-tested
+// (GoalRingModelTest): the phone adds its own entries to the server's total and works out nothing
+// else (no period, no state, no goal streak).
+
+/** How the ring is drawn. */
+enum class RingKind {
+    /** One segment per time: Yes/No, Choice and Counter with a lap of 30 or less. */
+    Count,
+
+    /** One segment per day, sized by its share of the lap: sums, and counts above 30. */
+    Proportional,
+
+    /** The zone dial: a Number average, and a Number track that allows negative values. */
+    Dial,
+}
+
+/** The most count segments; a larger lap is drawn proportionally. */
+const val MAX_COUNT_SEGMENTS = 30
+
+data class GoalRingModel(
+    val version: GoalVersion,
+    val fields: GoalFields,
+    val standing: GoalStanding,
+    val kind: RingKind,
+    /** A full turn: the goal, the limit, or between's upper end, in tick units. */
+    val lap: Long,
+    /** This period's total as the ring shows it; null with no entries (an average). */
+    val total: Long?,
+    /** "At least" reached, or "exactly" on target: closes in the track's colour. */
+    val met: Boolean,
+    /** The goal can only be met with today's entry, as of today's stats (row 4), and today has none yet. */
+    val neededToday: Boolean,
+    /** The part of the period before the phone's days (the paler arc); 0 when none. */
+    val earlier: Long,
+    /** Each of the phone's days' own contribution inside the period, oldest first (proportional ring). */
+    val days: List<Long>,
+) {
+    /**
+     * The ring's total differs from the server's last word (the phone has entries the server
+     * hasn't counted): the tooltip and TalkBack then use [total] and leave out the state (row 5).
+     */
+    val differsFromServer: Boolean get() = total != standing.progress
+
+    /** The standing with [total] as its progress, for the words. */
+    val shownStanding: GoalStanding get() = standing.copy(progress = total)
+}
+
+/**
+ * The ring for [track] on Today, or null when the row shows none: no current version, a goal
+ * Tickdroid can't read (row 7), no standing for the current version, or a stored period that has
+ * ended (D5). [ticks] holds the phone's rows from today − 30 to today (deleted rows left out).
+ * Always the real [today]'s period, whatever day the page shows.
+ */
+fun goalRingModel(
+    track: Track,
+    goal: Goal?,
+    standing: GoalStanding?,
+    ticks: Map<TickKey, Tick>,
+    today: LocalDate,
+): GoalRingModel? {
+    val version = goal?.currentVersion(today) ?: return null
+    val fields = version.fields(track) ?: return null
+    if (standing == null || standing.versionId != version.serverId) return null
+    val period = standing.period ?: return null
+    if (today.isAfter(period.to)) return null
+
+    val windowFrom = standing.windowFrom
+    val inWindow = if (windowFrom == null) {
+        emptyList()
+    } else {
+        ticks.values.filter { it.trackLocalId == track.localId && !it.date.isBefore(windowFrom) && !it.date.isAfter(today) && !it.date.isAfter(period.to) }
+    }
+    val total: Long? = when {
+        windowFrom == null -> standing.progress
+        standing.base != null -> standing.base + (GoalMeasure.measure(track, version, inWindow) ?: 0)
+        // A live average: the whole period is in the phone's days.
+        else -> GoalMeasure.measure(track, version, inWindow)
+    }
+
+    val todayTick = ticks[TickKey(track.localId, today)]
+    val hasToday = when (track.type) {
+        TrackType.YesNo -> todayTick != null && todayTick.value > 0
+        TrackType.Choice -> todayTick != null && todayTick.value in version.options
+        TrackType.Counter -> todayTick != null && todayTick.value != 0
+        TrackType.Number -> todayTick != null
+        is TrackType.Unknown -> false
+    }
+
+    val lap = if (fields.comparison == Comparison.Between) fields.value2 ?: fields.value else fields.value
+    val countType = track.type == TrackType.YesNo || track.type == TrackType.Choice || track.type == TrackType.Counter
+    val kind = when {
+        track.type == TrackType.Number && (fields.aggregate == Aggregate.Average || track.allowNegative == true) -> RingKind.Dial
+        countType && lap <= MAX_COUNT_SEGMENTS -> RingKind.Count
+        else -> RingKind.Proportional
+    }
+    val shown = total ?: 0
+    val met = when (fields.comparison) {
+        Comparison.AtLeast -> total != null && shown >= fields.value
+        Comparison.Exactly -> total != null && shown == fields.value
+        else -> false
+    }
+    val days = if (kind == RingKind.Proportional) GoalMeasure.segments(track, version, inWindow).map { it.second } else emptyList()
+    val earlier = if (kind == RingKind.Proportional) {
+        (if (windowFrom != null && standing.base != null) standing.base else shown - days.sum()).coerceAtLeast(0)
+    } else {
+        0
+    }
+    return GoalRingModel(
+        version = version,
+        fields = fields,
+        standing = standing,
+        kind = kind,
+        lap = lap,
+        total = total,
+        met = met,
+        neededToday = standing.state == GoalState.NeededToday && standing.asOf == today && !hasToday,
+        earlier = earlier,
+        days = days,
+    )
+}
+
+/** Whether [track]'s goal is one this Tickdroid can't read (row 7: TalkBack says so, no ring). */
+fun goalNeedsUpdate(track: Track, goal: Goal?, today: LocalDate): Boolean {
+    val version = goal?.currentVersion(today) ?: return false
+    return !version.isReadable(track)
+}

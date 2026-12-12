@@ -82,10 +82,14 @@ internal fun journalHelpParagraphs(notes: Boolean): List<String> = listOfNotNull
     ColoursSentence,
 )
 
-/** Today's paragraphs: the Journal's, with Today's own notes sentence. */
-internal fun todayHelpParagraphs(notes: Boolean): List<String> = listOfNotNull(
+/**
+ * Today's paragraphs: the Journal's, with Today's own notes sentence, and with `goals` the ring
+ * paragraph (G11) after the cells sentence.
+ */
+internal fun todayHelpParagraphs(notes: Boolean, goals: Boolean = false): List<String> = listOfNotNull(
     TracksSentence,
     CellsSentence,
+    if (goals) GOAL_RING_PARAGRAPH else null,
     if (notes) "Tap a track's name to add or change its note for the day." else null,
     SettingsSentence,
     ColoursSentence,

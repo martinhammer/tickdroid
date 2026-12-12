@@ -62,6 +62,9 @@ internal const val GOAL_UPDATE_REQUIRED_TEXT =
 // G10
 internal const val ABOUT_GOALS = "About goals"
 
+// G12 and the Today line
+internal const val NEEDED_TODAY = "Needed today"
+
 /** What the target icon reads as in TalkBack where it starts a sentence (decision 10j). */
 internal const val GOAL_ICON_TEXT = "Goal:"
 

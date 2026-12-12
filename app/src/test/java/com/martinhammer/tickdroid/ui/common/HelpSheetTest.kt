@@ -33,4 +33,10 @@ class HelpSheetTest {
     @Test fun `one title for both`() {
         assertEquals("How to use Tickdroid", HelpTitle)
     }
+
+    @Test fun `with goals Today explains the ring after the cells sentence`() {
+        val paragraphs = todayHelpParagraphs(notes = false, goals = true)
+        assertEquals(listOf(tracks, cells, GOAL_RING_PARAGRAPH, settings, colours), paragraphs)
+        assertEquals(journalHelpParagraphs(notes = false), todayHelpParagraphs(notes = false, goals = false))
+    }
 }

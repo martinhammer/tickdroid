@@ -17,6 +17,7 @@ import com.martinhammer.tickdroid.data.sync.SyncStatus
 import com.martinhammer.tickdroid.data.time.Clock
 import com.martinhammer.tickdroid.domain.Tick
 import com.martinhammer.tickdroid.domain.Track
+import com.martinhammer.tickdroid.domain.TrackType
 import com.martinhammer.tickdroid.domain.TrackPrefs
 import com.martinhammer.tickdroid.domain.TrackRun
 import io.mockk.clearMocks
@@ -43,6 +44,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.martinhammer.tickdroid.data.repository.GoalRepository
+import com.martinhammer.tickdroid.domain.Goal
+import com.martinhammer.tickdroid.domain.Comparison
+import com.martinhammer.tickdroid.domain.GoalPeriod
+import com.martinhammer.tickdroid.domain.GoalStanding
+import com.martinhammer.tickdroid.domain.GoalState
+import com.martinhammer.tickdroid.domain.GoalVersion
+import com.martinhammer.tickdroid.domain.PeriodRange
+import com.martinhammer.tickdroid.domain.PeriodUnit
 import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -55,9 +65,17 @@ class TodayViewModelTest {
     }
 
     private val notesFlag = MutableStateFlow(true)
+    private val goalsFlag = MutableStateFlow(false)
+    private val goalMap = MutableStateFlow<Map<Long, Goal>>(emptyMap())
+    private val standingMap = MutableStateFlow<Map<Long, GoalStanding>>(emptyMap())
+    private val goalRepository = mockk<GoalRepository> {
+        every { observeGoals() } returns goalMap
+        every { observeStandings() } returns standingMap
+    }
     private val serverFeatures = mockk<ServerFeatures> {
         every { notes } returns notesFlag
         every { stats } returns MutableStateFlow(true)
+        every { goals } returns goalsFlag
     }
     private val editableDays = MutableStateFlow(EditableDays.Default)
     private val uiPreferences = mockk<UiPreferences> {
@@ -94,7 +112,7 @@ class TodayViewModelTest {
     private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): TodayViewModel {
         val vm = TodayViewModel(
             handle, trackRepository, tickRepository, noteRepository, runRepository, prefsRepository,
-            syncManager, serverFeatures, networkMonitor, uiPreferences, clock,
+            syncManager, serverFeatures, networkMonitor, uiPreferences, clock, goalRepository,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         return vm
@@ -185,5 +203,33 @@ class TodayViewModelTest {
         val vm = viewModel()
         vm.saveNote(7, now, "hello")
         coVerify { noteRepository.saveNote(7, now, "hello") }
+    }
+
+    // --- Goal rings ---
+
+    @Test fun `rings come with the goals flag, for the real today, and say when a goal can't be read`() = runTest {
+        val track = Track(1, 10, "Exercise", TrackType.YesNo, 1, false)
+        val other = track.copy(localId = 2, serverId = 20, name = "Read")
+        every { trackRepository.observeTracks() } returns flowOf(listOf(track, other))
+        val week = GoalPeriod.of(PeriodUnit.Week, 1)
+        val since = now.minusDays(14)
+        goalMap.value = mapOf(
+            1L to Goal(7, 1, listOf(GoalVersion(70, Comparison.AtLeast, 3, null, null, week, emptyList(), since, null))),
+            2L to Goal(8, 2, listOf(GoalVersion(80, null, 3, null, null, week, emptyList(), since, null))),
+        )
+        standingMap.value = mapOf(
+            1L to GoalStanding(7, now, 70, PeriodRange(now.minusDays(2), now.plusDays(4)), 1, GoalState.NeededToday, 2, 5, null, 0, 0, null, null),
+        )
+        val vm = viewModel()
+        assertTrue(vm.state.value.rings.isEmpty())
+
+        goalsFlag.value = true
+        val ring = vm.state.value.rings[1L]
+        assertEquals(1L, ring?.total)
+        assertEquals(true, ring?.neededToday)
+        assertEquals(setOf(2L), vm.state.value.goalUpdateRequired)
+        // The ring describes today's period whatever day is shown.
+        vm.previousDay()
+        assertEquals(ring, vm.state.value.rings[1L])
     }
 }

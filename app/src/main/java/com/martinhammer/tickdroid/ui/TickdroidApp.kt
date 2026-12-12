@@ -112,6 +112,8 @@ private fun TickdroidNav(authState: AuthState) {
                 onOpenAppSettings = { navController.navigate(Routes.SETTINGS_APP) },
                 onOpenTracksSettings = { navController.navigate(Routes.SETTINGS_TRACKS) },
                 onOpenAbout = { navController.navigate(Routes.ABOUT) },
+                // From the tooltip's Goal button: Back returns to Today.
+                onOpenGoal = { localId -> navController.navigate(Routes.trackGoal(localId)) },
             )
         }
         composable(Routes.JOURNAL) {
