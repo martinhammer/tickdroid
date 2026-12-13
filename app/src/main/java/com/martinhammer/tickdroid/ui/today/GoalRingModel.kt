@@ -16,7 +16,8 @@ import java.time.LocalDate
 
 // What a Today row's goal ring shows (D1, D5, decisions 3 to 7). Pure and JVM-tested
 // (GoalRingModelTest): the phone adds its own entries to the server's total and works out nothing
-// else (no period, no state, no goal streak).
+// else (no period, no state, no goal streak, not even "met": the ring depends only on the total
+// and the lap, M7).
 
 /** How the ring is drawn. */
 enum class RingKind {
@@ -42,8 +43,6 @@ data class GoalRingModel(
     val lap: Long,
     /** This period's total as the ring shows it; null with no entries (an average). */
     val total: Long?,
-    /** "At least" reached, or "exactly" on target: closes in the track's colour. */
-    val met: Boolean,
     /** The goal can only be met with today's entry, as of today's stats (row 4), and today has none yet. */
     val neededToday: Boolean,
     /** The part of the period before the phone's days (the paler arc); 0 when none. */
@@ -57,8 +56,12 @@ data class GoalRingModel(
      */
     val differsFromServer: Boolean get() = total != standing.progress
 
-    /** The standing with [total] as its progress, for the words. */
-    val shownStanding: GoalStanding get() = standing.copy(progress = total)
+    /**
+     * The standing the words are built from: the server's as it is, or, while the phone's total
+     * differs, with [total] as its progress and no state (row 5). The state must go too: the web's
+     * words leave the progress out once the state is "met", which an offline untick makes untrue.
+     */
+    val shownStanding: GoalStanding get() = if (differsFromServer) standing.copy(progress = total, state = null) else standing
 }
 
 /**
@@ -96,7 +99,8 @@ fun goalRingModel(
     val todayTick = ticks[TickKey(track.localId, today)]
     val hasToday = when (track.type) {
         TrackType.YesNo -> todayTick != null && todayTick.value > 0
-        TrackType.Choice -> todayTick != null && todayTick.value in version.options
+        // Any option: the server's "E has an entry" (met when certain, 13 Dec), not only the goal's.
+        TrackType.Choice -> todayTick != null
         TrackType.Counter -> todayTick != null && todayTick.value != 0
         TrackType.Number -> todayTick != null
         is TrackType.Unknown -> false
@@ -110,11 +114,6 @@ fun goalRingModel(
         else -> RingKind.Proportional
     }
     val shown = total ?: 0
-    val met = when (fields.comparison) {
-        Comparison.AtLeast -> total != null && shown >= fields.value
-        Comparison.Exactly -> total != null && shown == fields.value
-        else -> false
-    }
     val days = if (kind == RingKind.Proportional) GoalMeasure.segments(track, version, inWindow).map { it.second } else emptyList()
     val earlier = if (kind == RingKind.Proportional) {
         (if (windowFrom != null && standing.base != null) standing.base else shown - days.sum()).coerceAtLeast(0)
@@ -128,7 +127,6 @@ fun goalRingModel(
         kind = kind,
         lap = lap,
         total = total,
-        met = met,
         neededToday = standing.state == GoalState.NeededToday && standing.asOf == today && !hasToday,
         earlier = earlier,
         days = days,

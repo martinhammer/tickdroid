@@ -107,6 +107,24 @@ class TodayGoalUiTest {
         rule.onNodeWithTag("goalTooltip").assertDoesNotExist()
     }
 
+    @Test fun secondTapOnTheBadge_closesTheTooltip_andFlipsBack() {
+        rows(ring())
+        rule.onNodeWithTag("goalBadge-1").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("goalTooltip").assertExists()
+        rule.onNodeWithTag("goalFlipFace", useUnmergedTree = true).assertExists()
+
+        rule.onNodeWithTag("goalBadge-1").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("goalTooltip").assertDoesNotExist()
+        rule.onNodeWithTag("goalFlipFace", useUnmergedTree = true).assertDoesNotExist()
+
+        // And a third tap opens it again: a toggle, not a one-way close.
+        rule.onNodeWithTag("goalBadge-1").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("goalTooltip").assertExists()
+    }
+
     @Test fun tooltip_closesWhenAskedTo() {
         var dismiss by mutableStateOf(false)
         rule.setContent {

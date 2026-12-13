@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performScrollTo
 import com.martinhammer.tickdroid.domain.Comparison
 import com.martinhammer.tickdroid.domain.Goal
@@ -27,6 +28,7 @@ import com.martinhammer.tickdroid.ui.common.IcuGoalFormat
 import com.martinhammer.tickdroid.ui.common.goalStatusOf
 import com.martinhammer.tickdroid.ui.theme.TickdroidTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
@@ -182,5 +184,23 @@ class GoalScreenUiTest {
             }
         }
         rule.onNodeWithContentDescription("Goal, No goal yet").assertIsDisplayed()
+    }
+
+    @Test fun trackScreen_goalRow_afterColourAndIcon_aboveArchiveAndDelete() {
+        val status = goalStatusOf(Goal(7, 1, listOf(version(70, "2026-11-30"))), track, today)
+        rule.setContent {
+            TickdroidTheme {
+                TrackDetailContent(
+                    track = track, prefs = TrackPrefs(), online = true, serverEditable = true, pendingPrivate = null,
+                    onPrivateChange = {}, onColorKeyChange = {}, onEmojiChange = {}, onMoreEmojis = {}, onDelete = {},
+                    onOfflineTap = {}, archiveSupported = true, goal = status,
+                )
+            }
+        }
+        val icon = rule.onNodeWithText("Icon").getUnclippedBoundsInRoot()
+        val goal = rule.onNodeWithTag("goalRow").performScrollTo().getUnclippedBoundsInRoot()
+        val archive = rule.onNodeWithText("Archive track").performScrollTo().getUnclippedBoundsInRoot()
+        assertTrue(goal.top > icon.bottom)
+        assertTrue(goal.bottom < archive.top)
     }
 }

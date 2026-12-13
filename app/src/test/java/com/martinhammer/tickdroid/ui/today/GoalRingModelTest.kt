@@ -3,9 +3,11 @@ package com.martinhammer.tickdroid.ui.today
 import com.martinhammer.tickdroid.data.repository.TickKey
 import com.martinhammer.tickdroid.domain.Aggregate
 import com.martinhammer.tickdroid.domain.Comparison
+import com.martinhammer.tickdroid.domain.FixtureGoalFormat
 import com.martinhammer.tickdroid.domain.Goal
 import com.martinhammer.tickdroid.domain.GoalPeriod
 import com.martinhammer.tickdroid.domain.GoalStanding
+import com.martinhammer.tickdroid.domain.GoalText
 import com.martinhammer.tickdroid.domain.GoalState
 import com.martinhammer.tickdroid.domain.GoalVersion
 import com.martinhammer.tickdroid.domain.PeriodRange
@@ -103,9 +105,10 @@ class GoalRingModelTest {
         val s = standing(state = GoalState.NeededToday)
         assertTrue(goalRingModel(yesNo, goal(), s, emptyMap(), today)!!.neededToday)
         assertFalse(goalRingModel(yesNo, goal(), s, ticks(today to 1), today)!!.neededToday)
-        // A Choice day outside the goal's options doesn't count.
+        // Any Choice option chosen today is today's entry, as the server's "met when certain".
         val v = version(value = 3, options = listOf(3))
-        assertTrue(goalRingModel(choice, goal(v), s, ticks(today to 1), today)!!.neededToday)
+        assertTrue(goalRingModel(choice, goal(v), s, emptyMap(), today)!!.neededToday)
+        assertFalse(goalRingModel(choice, goal(v), s, ticks(today to 1), today)!!.neededToday)
         assertFalse(goalRingModel(choice, goal(v), s, ticks(today to 3), today)!!.neededToday)
         // Any entry on a Number, 0 included.
         val n = version(value = 10_000, aggregate = Aggregate.Sum)
@@ -132,7 +135,7 @@ class GoalRingModelTest {
         assertFalse(goalNeedsUpdate(yesNo, null, today))
     }
 
-    // --- Kind, lap, met ---
+    // --- Kind and lap ---
 
     @Test fun `the kind of ring for each type`() {
         assertEquals(RingKind.Count, goalRingModel(yesNo, goal(), standing(), emptyMap(), today)?.kind)
@@ -153,14 +156,6 @@ class GoalRingModelTest {
         assertEquals(RingKind.Proportional, between.kind)
     }
 
-    @Test fun `met for at least reached and exactly on target`() {
-        assertTrue(goalRingModel(yesNo, goal(version(value = 2)), standing(progress = 2, base = 2), emptyMap(), today)!!.met)
-        assertFalse(goalRingModel(yesNo, goal(version(value = 3)), standing(progress = 2, base = 2), emptyMap(), today)!!.met)
-        assertTrue(goalRingModel(yesNo, goal(version(Comparison.Exactly, 2)), standing(progress = 2, base = 2), emptyMap(), today)!!.met)
-        assertFalse(goalRingModel(yesNo, goal(version(Comparison.Exactly, 1)), standing(progress = 2, base = 2), emptyMap(), today)!!.met)
-        assertFalse(goalRingModel(yesNo, goal(version(Comparison.AtMost, 2)), standing(progress = 2, base = 2), emptyMap(), today)!!.met)
-    }
-
     @Test fun `a proportional ring's earlier arc and days`() {
         val v = version(value = 50_000, aggregate = Aggregate.Sum)
         val s = standing(progress = 30_000, base = 20_000, windowFrom = monday)
@@ -169,5 +164,21 @@ class GoalRingModelTest {
         assertEquals(listOf(4_000L, 6_000L), m.days)
         assertEquals(30_000L, m.total)
         assertFalse(m.differsFromServer)
+    }
+
+    @Test fun `after an offline untick of a met goal the words show the phone's total, no state`() {
+        val text = GoalText(FixtureGoalFormat)
+        val v = version(value = 4)
+        val s = standing(progress = 4, state = GoalState.Met, base = 1)
+        val synced = ticks(monday to 1, monday.plusDays(1) to 1, today to 1)
+        val met = goalRingModel(yesNo, goal(v), s, synced, today)!!
+        assertEquals("", text.goalLineParts(met.shownStanding, met.fields, yesNo, today).progress)
+        assertEquals("Met this week", text.goalLineParts(met.shownStanding, met.fields, yesNo, today).state)
+
+        val unticked = goalRingModel(yesNo, goal(v), s, ticks(monday to 1, monday.plusDays(1) to 1), today)!!
+        val parts = text.goalLineParts(unticked.shownStanding, unticked.fields, yesNo, today)
+        assertEquals("3 of 4 this week", parts.progress)
+        assertEquals("", parts.state)
+        assertEquals("Goal: at least 4 times per week", text.goalLabel(unticked.shownStanding, unticked.fields, yesNo, today, state = ""))
     }
 }

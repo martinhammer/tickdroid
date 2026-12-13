@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -393,13 +394,6 @@ internal fun TrackDetailContent(
             Spacer(Modifier.height(24.dp))
         }
 
-        // Also while the track awaits its first sync (decision 10l), and offline: the screen
-        // shows the goal, greyed changes.
-        if (goal != null) {
-            GoalRow(track = track, status = goal, onClick = onOpenGoal)
-            Spacer(Modifier.height(24.dp))
-        }
-
         SectionLabel(label = "Custom colour", subtitle = "Set custom track colour. Scroll for more options.")
         Spacer(Modifier.height(12.dp))
         ColorPicker(
@@ -419,7 +413,15 @@ internal fun TrackDetailContent(
             onSelect = onEmojiChange,
             onMore = onMoreEmojis,
         )
-        Spacer(Modifier.height(48.dp))
+        Spacer(Modifier.height(24.dp))
+
+        // After the phone-only colour and icon, just above Archive and Delete, as the web's tab
+        // order (Details, then Goal; 13 Dec). Also while the track awaits its first sync
+        // (decision 10l), and offline: the screen shows the goal, greyed changes.
+        if (goal != null) {
+            GoalRow(track = track, status = goal, onClick = onOpenGoal)
+        }
+        Spacer(Modifier.height(24.dp))
 
         if (archiveSupported) {
             // The same full-width shape as Delete, in the theme's neutral tonal colours: nothing
@@ -487,9 +489,10 @@ private fun GoalRow(track: Track, status: GoalStatus, onClick: () -> Unit) {
                 contentDescription = "$GOAL_LABEL, $words"
                 role = Role.Button
                 onClick(label = "open the goal") { onClick(); true }
+                // Inside: clearAndSetSemantics would clear a testTag that came after it.
+                testTag = "goalRow"
             }
-            .padding(vertical = 4.dp)
-            .testTag("goalRow"),
+            .padding(vertical = 4.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text(GOAL_LABEL, style = MaterialTheme.typography.bodyLarge)

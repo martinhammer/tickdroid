@@ -2,6 +2,11 @@ package com.martinhammer.tickdroid.ui.today
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import android.os.SystemClock
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -76,19 +81,28 @@ private val RingRadius = 22.25.dp // 20.5 to 24
 private val RingStroke = 3.5.dp
 private val InnerRadius = 17.5.dp
 private val InnerStroke = 2.5.dp
-private val TickWidth = 1.5.dp
+// The markers across the ring, in the design's 48-unit box: at 12 o'clock and at between's lower end.
+private val StartTickFrom = 16.2.dp
+private val StartTickTo = 23.8.dp
+private val StartTickWidth = 1.4.dp
+private val LowerTickFrom = 16.4.dp
+private val LowerTickTo = 23.6.dp
+private val LowerTickWidth = 1.3.dp
 private val NotchWidth = 1.5.dp
 private val DotRadius = 3.2.dp
 private val DotOutline = 1.4.dp
 private const val FlipMillis = 300
 
-/** The ring's theme colours (§6.2). */
+/** The ring's theme colours (§6.2): solid, no gradient. */
 private class RingColours(
     val track: Color,
     val empty: Color,
+    /** The dial's "short of the zone" only. */
     val grey: Color,
     val ink: Color,
     val band: Color,
+    val earlier: Color,
+    val earlierUsed: Color,
     val surface: Color,
 ) {
     fun of(paint: ArcPaint): Color = when (paint) {
@@ -96,8 +110,8 @@ private class RingColours(
         ArcPaint.Band -> band
         ArcPaint.Full -> track
         ArcPaint.Ink -> ink
-        is ArcPaint.Direction -> lerp(grey, track, paint.t)
-        is ArcPaint.Earlier -> lerp(empty, if (paint.met) track else lerp(grey, track, paint.t), 0.45f)
+        ArcPaint.Earlier -> earlier
+        ArcPaint.EarlierUsed -> earlierUsed
     }
 }
 
@@ -112,6 +126,8 @@ private fun ringColours(prefs: TrackPrefs): RingColours {
         grey = lerp(scheme.outline, scheme.onSurface, 0.55f),
         ink = scheme.onSurface,
         band = lerp(empty, track, 0.30f),
+        earlier = lerp(empty, track, 0.45f),
+        earlierUsed = lerp(empty, scheme.outline, 0.30f),
         surface = scheme.surface,
     )
 }
@@ -135,6 +151,10 @@ internal fun GoalBadge(
     val tooltipState = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
     LaunchedEffect(dismiss) { if (dismiss) tooltipState.dismiss() }
+    // A second tap on the badge closes the tooltip (Martin 13 Dec). Decided when the press begins:
+    // the popup dismisses on an outside tap and the badge counts as outside, so that dismissal may
+    // run before the badge sees the press, and the click would otherwise show it again.
+    val press = remember { BadgePress() }
 
     val parts = goalText.goalLineParts(model.shownStanding, model.fields, track, today)
     // Row 5: while the phone has entries the server hasn't counted, its total and no state.
@@ -169,18 +189,57 @@ internal fun GoalBadge(
             }
         },
         state = tooltipState,
+        onDismissRequest = {
+            press.dismissedAt = SystemClock.uptimeMillis()
+            tooltipState.dismiss()
+        },
         enableUserInput = false,
     ) {
         RingedBadge(
             track = track,
             prefs = prefs,
             model = model,
-            flipped = tooltipState.isVisible,
+            // The target state, so the badge turns back as soon as the tooltip starts to close.
+            flipped = tooltipState.transition.targetState,
             modifier = Modifier
-                .clickable(onClickLabel = "Show goal", role = Role.Button) { scope.launch { tooltipState.show() } }
+                .pointerInput(tooltipState) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        press.wasOpen = press.openAtPress(tooltipState.transition.targetState, SystemClock.uptimeMillis())
+                    }
+                }
+                .clickable(
+                    onClickLabel = if (tooltipState.transition.targetState) "Hide goal" else "Show goal",
+                    role = Role.Button,
+                ) {
+                    // TalkBack's double tap has no press: then the state as it is decides.
+                    val open = press.wasOpen ?: tooltipState.transition.targetState
+                    press.wasOpen = null
+                    if (open) tooltipState.dismiss() else scope.launch { tooltipState.show() }
+                }
                 .semantics { contentDescription = label }
                 .testTag("goalBadge-${track.localId}"),
         )
+    }
+}
+
+/**
+ * Whether the tooltip was open when a press on the badge began: open then, or dismissed (as an
+ * outside tap) by this same press just before the badge saw it. Times are the real uptime, read
+ * when each runs, so they compare within one press whatever clock the events carry.
+ */
+internal class BadgePress {
+    var dismissedAt: Long? = null
+    var wasOpen: Boolean? = null
+
+    fun openAtPress(open: Boolean, now: Long): Boolean {
+        val dismissed = dismissedAt ?: return open
+        return open || now - dismissed <= SAME_PRESS_MILLIS
+    }
+
+    private companion object {
+        /** An outside dismissal this close before the badge's press belongs to the same press. */
+        const val SAME_PRESS_MILLIS = 250L
     }
 }
 
@@ -203,7 +262,13 @@ private fun RingedBadge(track: Track, prefs: TrackPrefs, model: GoalRingModel, f
             .drawWithContent {
                 mirrored(rtl) {
                     if (scale != null) drawDial(model, scale, colours) else drawArcs(arcs?.outer.orEmpty(), RingRadius, RingStroke, colours)
-                    arcs?.ticks?.forEach { drawRadialTick(it, colours.ink) }
+                    arcs?.ticks?.forEach { tick ->
+                        if (tick.lower) {
+                            drawRadialTick(tick.turn, colours.ink, LowerTickFrom, LowerTickTo, LowerTickWidth)
+                        } else {
+                            drawRadialTick(tick.turn, colours.ink, StartTickFrom, StartTickTo, StartTickWidth)
+                        }
+                    }
                 }
                 drawContent()
                 // The overrun ring sits over the badge's rim.
@@ -229,8 +294,8 @@ private fun RingedBadge(track: Track, prefs: TrackPrefs, model: GoalRingModel, f
 private fun ringArcs(model: GoalRingModel): RingArcs? {
     val f = model.fields
     return when (model.kind) {
-        RingKind.Count -> countArcs(model.lap.toInt(), model.total ?: 0, f.comparison, f.value, model.met)
-        RingKind.Proportional -> proportionalArcs(model.lap, model.earlier, model.days, f.comparison, f.value, model.met)
+        RingKind.Count -> countArcs(model.lap.toInt(), model.total ?: 0, f.comparison, f.value)
+        RingKind.Proportional -> proportionalArcs(model.lap, model.earlier, model.days, f.comparison, f.value)
         RingKind.Dial -> null
     }
 }
@@ -296,11 +361,9 @@ private fun DrawScope.pointAt(turn: Float, radius: Float): Offset {
     return Offset(center.x + radius * cos(angle), center.y + radius * sin(angle))
 }
 
-/** A short mark across the ring at [turn]: the start, between's lower end, a dial's zone ends. */
-private fun DrawScope.drawRadialTick(turn: Float, color: Color, width: Dp = TickWidth) {
-    val half = RingStroke.toPx() / 2 + 1.dp.toPx()
-    val r = RingRadius.toPx()
-    drawLine(color, pointAt(turn, r - half), pointAt(turn, r + half), strokeWidth = width.toPx())
+/** A short mark across the ring at [turn], from radius [from] to [to]: a marker or a dial's zone end. */
+private fun DrawScope.drawRadialTick(turn: Float, color: Color, from: Dp, to: Dp, width: Dp) {
+    drawLine(color, pointAt(turn, from.toPx()), pointAt(turn, to.toPx()), strokeWidth = width.toPx())
 }
 
 /** Row 6's dial: the open track, the zone tinted with notches, the dot (and a sum's arc to it). */
@@ -311,7 +374,9 @@ private fun DrawScope.drawDial(model: GoalRingModel, scale: DialScale, colours: 
         val from = dialTurn(scale.zoneFrom)
         drawArcs(listOf(Arc(from, dialTurn(scale.zoneTo) - from, ArcPaint.Band)), RingRadius, RingStroke, colours)
     }
-    scale.notches.forEach { drawRadialTick(dialTurn(it), colours.ink, NotchWidth) }
+    scale.notches.forEach {
+        drawRadialTick(dialTurn(it), colours.ink, RingRadius - RingStroke / 2 - 1.dp, RingRadius + RingStroke / 2 + 1.dp, NotchWidth)
+    }
     val total = model.total ?: return
     val position = scale.position(total)
     val f = model.fields

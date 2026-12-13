@@ -68,14 +68,10 @@ internal const val NEEDED_TODAY = "Needed today"
 /** What the target icon reads as in TalkBack where it starts a sentence (decision 10j). */
 internal const val GOAL_ICON_TEXT = "Goal:"
 
-/**
- * G11, the ring paragraph: About goals and, with `goals`, Today's help.
- */
+/** G11, the ring paragraph (row 11, revised 13 Dec): Today's help with `goals`, and the end of About goals. */
 internal const val GOAL_RING_PARAGRAPH =
-    "A track with a goal has a ring round its badge for this period: a segment for each time, or for each " +
-        "day's entry in proportion. It closes in the track's colour once the goal is met, and fades to grey as " +
-        "it nears a limit. Tap it to see the goal in words. Needed today means the goal can only be met with " +
-        "today's entry."
+    "A goal adds a ring around the badge. It fills up and closes when the goal is met; a ring for an " +
+        "“at most” goal starts full and empties. Tap the badge for details."
 
 /** The web's line under Fix this goal. */
 internal fun fixGoalOptionText(since: String): String =

@@ -222,10 +222,11 @@ class GoalText(private val format: GoalFormat) {
 
     /**
      * The state in words, with a capital: "2 more by Sunday", "6 to 16 more by 28 Feb", "2 under
-     * the limit", "Needed today", "Met this week", "Can't be met this week", "On target", "At the
-     * limit", "1 over the limit", "No entries yet this week"; an average in progress against the
-     * goal: "On target so far", "1.2 kg under so far", "0.6 kg over so far". Empty for a state this
-     * Tickdroid doesn't know.
+     * the limit", "Needed today", "Met this week", "Can't be met this week" ("4 km below target" on
+     * a Number goal), "On target", "At the limit", "1 over the limit" ("0.4 kg over the limit"),
+     * "No entries yet this week"; a Number goal in progress against the goal (an average, or a
+     * total): "On target so far", "1.2 kg under so far", "0.6 kg over so far". Empty for a state
+     * this Tickdroid doesn't know.
      */
     fun stateText(
         standing: GoalStanding,
@@ -252,18 +253,27 @@ class GoalText(private val format: GoalFormat) {
         }
         GoalState.NeededToday -> "Needed today"
         GoalState.Met -> "Met $span"
-        GoalState.CantBeMet -> "Can't be met $span"
+        GoalState.CantBeMet -> {
+            // A Number goal can't be met only once its last day has a value: the shortfall is known.
+            val lo = lowerEnd(fields)
+            val progress = standing.progress
+            if (track.type == TrackType.Number && lo != null && progress != null) {
+                "${amountText(lo - progress, track)} below target"
+            } else {
+                "Can't be met $span"
+            }
+        }
         GoalState.AtLimit -> if (fields.comparison == Comparison.Exactly) "On target" else "At the limit"
         GoalState.OverLimit -> {
             val over = standing.progress?.let { it - (upperEnd(fields) ?: 0) } ?: 0
-            "${goalValueText(over, track)} over the limit"
+            "${amountText(over, track)} over the limit"
         }
         GoalState.NoEntries -> "No entries yet $span"
         GoalState.InProgress -> averageHint(standing.progress, fields, track)
         is GoalState.Unknown, null -> ""
     }
 
-    /** An average so far against the goal, at the track's places. */
+    /** A Number goal in progress so far against the goal (an average or a total), at the track's places. */
     private fun averageHint(progress: Long?, fields: GoalFields, track: Track): String {
         if (progress == null) return ""
         val places = if (track.type == TrackType.Number) track.places else 0

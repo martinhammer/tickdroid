@@ -36,7 +36,9 @@ class HelpSheetTest {
 
     @Test fun `with goals Today explains the ring after the cells sentence`() {
         val paragraphs = todayHelpParagraphs(notes = false, goals = true)
-        assertEquals(listOf(tracks, cells, GOAL_RING_PARAGRAPH, settings, colours), paragraphs)
+        val ring = "A goal adds a ring around the badge. It fills up and closes when the goal is met; a ring for an " +
+            "“at most” goal starts full and empties. Tap the badge for details."
+        assertEquals(listOf(tracks, cells, ring, settings, colours), paragraphs)
         assertEquals(journalHelpParagraphs(notes = false), todayHelpParagraphs(notes = false, goals = false))
     }
 }

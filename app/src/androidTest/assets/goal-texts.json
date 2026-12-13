@@ -2497,10 +2497,474 @@
 			"expect": {
 				"sentence": "At most 15.0 kg in total per week",
 				"progress": "15.1 of at most 15.0 kg this week",
-				"state": "0.1 over the limit",
+				"state": "0.1 kg over the limit",
 				"streak": "",
-				"line": "At most 15.0 kg in total per week · 15.1 of at most 15.0 kg this week · 0.1 over the limit",
-				"summary": "At most 15.0 kg in total per week · 0.1 over the limit"
+				"line": "At most 15.0 kg in total per week · 15.1 of at most 15.0 kg this week · 0.1 kg over the limit",
+				"summary": "At most 15.0 kg in total per week · 0.1 kg over the limit"
+			}
+		},
+		{
+			"name": "state: exactly, met with no open day left",
+			"today": "2026-12-13",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "exactly",
+				"value": 7,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "calendar",
+					"unit": "week",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-07",
+					"to": "2026-12-13"
+				},
+				"progress": 7,
+				"state": "met",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "Exactly 7 times per week",
+				"progress": "",
+				"state": "Met this week",
+				"streak": "",
+				"line": "Exactly 7 times per week · Met this week",
+				"summary": "Exactly 7 times per week · Met this week"
+			}
+		},
+		{
+			"name": "state: at most, met before the period ends",
+			"today": "2026-12-13",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atMost",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "calendar",
+					"unit": "week",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-07",
+					"to": "2026-12-13"
+				},
+				"progress": 2,
+				"state": "met",
+				"remaining": null,
+				"daysLeft": 1,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At most 3 times per week",
+				"progress": "",
+				"state": "Met this week",
+				"streak": "",
+				"line": "At most 3 times per week · Met this week",
+				"summary": "At most 3 times per week · Met this week"
+			}
+		},
+		{
+			"name": "state: between on average, met on its last day",
+			"today": "2026-12-13",
+			"track": {
+				"type": "number",
+				"unit": "kg",
+				"decimalPlaces": 1,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "between",
+				"value": 70,
+				"value2": 72,
+				"aggregate": "average",
+				"period": {
+					"type": "calendar",
+					"unit": "week",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-07",
+					"to": "2026-12-13"
+				},
+				"progress": 71.2,
+				"state": "met",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "Between 70.0 and 72.0 kg on average per week",
+				"progress": "",
+				"state": "Met this week",
+				"streak": "",
+				"line": "Between 70.0 and 72.0 kg on average per week · Met this week",
+				"summary": "Between 70.0 and 72.0 kg on average per week · Met this week"
+			}
+		},
+		{
+			"name": "state: a daily number goal, met once today has a value",
+			"today": "2026-12-13",
+			"track": {
+				"type": "number",
+				"unit": "h",
+				"decimalPlaces": 1,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 7,
+				"value2": null,
+				"aggregate": "average",
+				"period": {
+					"type": "calendar",
+					"unit": "day",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-13",
+					"to": "2026-12-13"
+				},
+				"progress": 7.5,
+				"state": "met",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 7.0 h per day",
+				"progress": "",
+				"state": "Met today",
+				"streak": "",
+				"line": "At least 7.0 h per day · Met today",
+				"summary": "At least 7.0 h per day · Met today"
+			}
+		},
+		{
+			"name": "state: a number total below target on its last day",
+			"today": "2026-12-31",
+			"track": {
+				"type": "number",
+				"unit": "km",
+				"decimalPlaces": 0,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 100,
+				"value2": null,
+				"aggregate": "sum",
+				"period": {
+					"type": "calendar",
+					"unit": "month",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-01",
+					"to": "2026-12-31"
+				},
+				"progress": 96,
+				"state": "cantBeMet",
+				"remaining": 4,
+				"daysLeft": 0,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 100 km in total per month",
+				"progress": "96 of 100 km this month",
+				"state": "4 km below target",
+				"streak": "",
+				"line": "At least 100 km in total per month · 96 of 100 km this month · 4 km below target",
+				"summary": "At least 100 km in total per month · 4 km below target"
+			}
+		},
+		{
+			"name": "state: a number average below target on its last day",
+			"today": "2026-12-13",
+			"track": {
+				"type": "number",
+				"unit": "h",
+				"decimalPlaces": 1,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 7,
+				"value2": null,
+				"aggregate": "average",
+				"period": {
+					"type": "calendar",
+					"unit": "week",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-07",
+					"to": "2026-12-13"
+				},
+				"progress": 6.8,
+				"state": "cantBeMet",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 7.0 h on average per week",
+				"progress": "6.8 h on average this week",
+				"state": "0.2 h below target",
+				"streak": "",
+				"line": "At least 7.0 h on average per week · 6.8 h on average this week · 0.2 h below target",
+				"summary": "At least 7.0 h on average per week · 0.2 h below target"
+			}
+		},
+		{
+			"name": "state: a number average over the limit on its last day",
+			"today": "2026-12-13",
+			"track": {
+				"type": "number",
+				"unit": "kg",
+				"decimalPlaces": 1,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "between",
+				"value": 70,
+				"value2": 72,
+				"aggregate": "average",
+				"period": {
+					"type": "calendar",
+					"unit": "week",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-07",
+					"to": "2026-12-13"
+				},
+				"progress": 72.4,
+				"state": "overLimit",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "Between 70.0 and 72.0 kg on average per week",
+				"progress": "72.4 kg on average this week",
+				"state": "0.4 kg over the limit",
+				"streak": "",
+				"line": "Between 70.0 and 72.0 kg on average per week · 72.4 kg on average this week · 0.4 kg over the limit",
+				"summary": "Between 70.0 and 72.0 kg on average per week · 0.4 kg over the limit"
+			}
+		},
+		{
+			"name": "state: at least in total, negative values allowed, on target so far",
+			"today": "2026-12-20",
+			"track": {
+				"type": "number",
+				"unit": "€",
+				"decimalPlaces": 1,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 10,
+				"value2": null,
+				"aggregate": "sum",
+				"period": {
+					"type": "calendar",
+					"unit": "month",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-01",
+					"to": "2026-12-31"
+				},
+				"progress": 18,
+				"state": "inProgress",
+				"remaining": null,
+				"daysLeft": 12,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 10.0 € in total per month",
+				"progress": "18.0 of 10.0 € this month",
+				"state": "On target so far",
+				"streak": "",
+				"line": "At least 10.0 € in total per month · 18.0 of 10.0 € this month · On target so far",
+				"summary": "At least 10.0 € in total per month · On target so far"
 			}
 		},
 		{

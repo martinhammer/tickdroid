@@ -5,16 +5,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Every case of Tickbuddy's `tests/fixtures/goal-texts.json` (v3.3.0), through the hand-written
- * British English of [FixtureGoalFormat]. `src/test/resources/goal-texts.json` is a copy: replace
- * it from Tickbuddy when the web's texts change, never edit it.
+ * Every case of Tickbuddy's `tests/fixtures/goal-texts.json` (main at 4e8f317, the "met when
+ * certain" fix after v3.3.0), through the hand-written British English of [FixtureGoalFormat].
+ * `src/test/resources/goal-texts.json` is a copy: replace it from Tickbuddy when the web's texts
+ * change, never edit it.
  */
 class GoalTextFixtureTest {
 
     @Test fun `every fixture case passes`() {
         val fixture = checkNotNull(javaClass.classLoader?.getResource("goal-texts.json")).readText()
         val (cases, mismatches) = GoalTextFixture.run(fixture, FixtureGoalFormat)
-        assertEquals(89, cases)
+        assertEquals(97, cases)
         assertTrue(mismatches.joinToString("\n"), mismatches.isEmpty())
     }
 
