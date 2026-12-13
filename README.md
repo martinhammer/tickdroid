@@ -17,11 +17,12 @@ Key features available now:
 * Two-way sync with Tickbuddy back-end
 * Two screens to view and log your data: Today and Journal
 * Four track types: Yes/No, Counter, Number, Choice
-* Add / remove / rename / toggle private / reorder / archive tracks
+* Add / remove / rename / toggle private / reorder / archive tracks / manage goals
 * Custom colours and emoji icons for tracks
+* Goals with a progress ring round each track's badge on Today screen
 * Settings to control editable days, light / dark theme setting, journal screen layout, journal grid density
 * Landscape mode is handled gracefully
-* Three types of homepage widgets
+* Three types of homescreen widgets
 
 Many more features are planned for the future, check out the [product roadmap](https://tickbuddy.app/features/#roadmap). Get in touch if you have any requests or suggestions.
 
