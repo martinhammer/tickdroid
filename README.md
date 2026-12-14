@@ -43,11 +43,11 @@ Feel free to get in touch and/or submit an issue.
 <table>
   <tr>
     <td align="center" valign="top" width="33%">
-      <img src="screenshots/Today_20261122_01.png" width="240" alt="Today screen, light theme"><br>
+      <img src="screenshots/Today_20261214_01.png" width="240" alt="Today screen, light theme"><br>
       <sub>Today screen – light theme, default colours and headings</sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="screenshots/Today_20261122_02.png" width="240" alt="Today screen, dark theme, with icons"><br>
+      <img src="screenshots/Today_20261214_02.png" width="240" alt="Today screen, dark theme, with icons"><br>
       <sub>Today screen – dark theme, with custom colours and emojis</sub>
     </td>
     <td align="center" valign="top" width="33%">
@@ -75,11 +75,11 @@ Feel free to get in touch and/or submit an issue.
       <sub>App settings</sub>
     </td>
     <td align="center" valign="top">
-      <img src="screenshots/Tracks_20261122_01.png" width="240" alt="Track settings list"><br>
+      <img src="screenshots/Tracks_20261214_01.png" width="240" alt="Track settings list"><br>
       <sub>Track settings – list</sub>
     </td>
     <td align="center" valign="top">
-      <img src="screenshots/Tracks_20261122_02.png" width="240" alt="Individual track settings"><br>
+      <img src="screenshots/Tracks_20261214_02.png" width="240" alt="Individual track settings"><br>
       <sub>Track settings – individual track</sub>
     </td>
   </tr>
