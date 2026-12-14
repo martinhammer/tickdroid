@@ -11,11 +11,12 @@ Detail loads only when needed:
 | Where | What | Loads |
 |---|---|---|
 | `.claude/rules/decisions.md` | The v1 scope decisions in full | any app source |
-| `.claude/rules/data.md` | Room schema (v6), network layer, repositories | `data/local`, `data/remote`, `data/repository`, `data/auth`, `di`, `app/schemas` |
+| `.claude/rules/data.md` | Room schema (v7), network layer, repositories | `data/local`, `data/remote`, `data/repository`, `data/auth`, `di`, `app/schemas` |
 | `.claude/rules/sync.md` | Pull, push, server features, triggers, mutex, coroutine scoping, track changes | `data/sync`, `data/network`, `data/repository`, `data/time` |
 | `.claude/rules/ui.md` | Theme, auth screen, navigation, accessibility, app icon | `ui/**`, `MainActivity.kt`, `res/**` |
 | `.claude/rules/{journal,today,settings}.md` | One screen area each | `ui/journal`, `ui/today`, `ui/settings` + `ui/about` |
 | `.claude/rules/values.md` | Number and Choice in the UI | `ui/entry`, `NumberValue.kt`, value cells and settings |
+| `.claude/rules/goals.md` | Goals: domain, wording fixture, the ring's geometry and colours | `domain/Goal*`, `ui/settings/Goal*`, `ui/today/GoalRing*`, `GoalLabels.kt`, `IcuGoalFormat.kt` |
 | `.claude/rules/widgets.md` | The three Glance widgets | `widget/**`, `res/xml` |
 | `.claude/rules/build-release.md` | Release build, R8 rules, F-Droid, toolchain upgrade lessons | Gradle files, `proguard-rules.pro`, manifest, `fastlane`, `renovate.json`, workflows |
 | `.claude/rules/testing.md` | Test suites, testability seams, the instrumentation rig | `app/src/test`, `app/src/androidTest` |
@@ -41,6 +42,7 @@ Each is explained in the rule named; read it before changing what it covers.
   are whole thousandths, and all decimal maths is in `domain/NumberValue.kt`
   (`decisions.md`, `values.md`).
 - **Streaks come from the server** (`stats`); there is no phone-side streak rule.
+- **Goal progress, states and goal streaks come from the server; the phone only adds its own entries to the server's total (`base`) and words the rest** (`goals.md`). A goal the phone can't read is read-only, never written.
 - **Server capability flags gate every optional feature** (`ServerFeatures`); an
   older Tickbuddy must keep working (`sync.md`).
 - **Sync rules marked "do not regress"** (re-read then settle, coroutine scoping,
@@ -71,7 +73,7 @@ platform behaviour.
 |---|---|
 | DI | Hilt + `androidx.hilt:hilt-work` for `@HiltWorker` |
 | Async | Kotlin Coroutines + Flow |
-| Local DB | Room (currently schema v6; `exportSchema = true` writes JSON to `app/schemas/`. No destructive fallback — every version bump must ship with a real `Migration`) |
+| Local DB | Room (currently schema v7; `exportSchema = true` writes JSON to `app/schemas/`. No destructive fallback — every version bump must ship with a real `Migration`) |
 | HTTP | Retrofit + OkHttp + kotlinx.serialization |
 | Background sync | WorkManager (manifest disables auto-init; Hilt provides config) |
 | Secure storage | EncryptedSharedPreferences (`security-crypto` 1.1.0, whose APIs AndroidX has deprecated; see `docs/backlog.md`) for credentials |
@@ -95,19 +97,19 @@ com.martinhammer.tickdroid
 │   ├── network      // NetworkMonitor (default network → Flow<Boolean> isOnline), DefaultNetworkTracker (pure, callback args → state)
 │   ├── prefs        // UiPreferences + enums (GridDensity, ThemeMode, EditableDays, JournalLayout)
 │   ├── remote       // TickbuddyApi, OCS envelope, OcsError (reason from a failed reply), DTOs, OcsHeaders/BasicAuth interceptors, ServerUrl
-│   ├── repository   // TrackRepository, TickRepository, NoteRepository, TrackRunRepository, TrackPrefsRepository, mapping
-│   ├── sync         // SyncManager (pull, changeTracks), ServerFeatures (capability flags), TrackEditor (track management → TrackChange), PushWorker, SyncScheduler, SyncCoordinator
+│   ├── repository   // TrackRepository, TickRepository, NoteRepository, TrackRunRepository, TrackPrefsRepository, GoalRepository, mapping
+│   ├── sync         // SyncManager (pull, changeTracks, changeGoals), ServerFeatures (capability flags, week start), TrackEditor (track management → TrackChange), GoalEditor (goal changes → GoalChange), PushWorker, SyncScheduler, SyncCoordinator
 │   └── time         // Clock seam (SystemClock production impl, fakeable in tests)
-├── domain           // Track, Tick, TrackType, TrackPrefs (+ CellLabel), TrackColor, TrackRun, TrackNames (255-code-point name rules), NoteText (note cleaning, 500-code-point cap, planNotePush), NumberValue (Number thousandths, parsing, formatting, shortLabel)
+├── domain           // Track, Tick, TrackType, TrackPrefs (+ CellLabel), TrackColor, TrackRun, TrackNames (255-code-point name rules), NoteText (note cleaning, 500-code-point cap, planNotePush), NumberValue (Number thousandths, parsing, formatting, shortLabel), Goal (goals, versions, standings, the read-only rule), GoalMeasure (the phone's measure of a period), GoalText (the web's goal wording behind a GoalFormat seam, the form's checks)
 ├── widget           // Home-screen widgets (Glance): three widget kinds + receivers, WidgetModels (pure), WidgetTickCell (shared cell/controls), WidgetActions, WidgetTickHandler, WidgetRefresher, WidgetRollover, WidgetConfigStore, WidgetConfigActivity/Screen/ViewModel, WidgetEntryPoint
 ├── ui
 │   ├── about        // AboutScreen
 │   ├── auth         // AuthScreen, AuthViewModel (with help bottom sheet)
 │   ├── entry        // ValueEntryLayer: the Number card and the Choice sheet (Journal, Today, widget window), EntryTarget
-│   ├── common       // ValueLabels (T20–T24 texts), CloseWithKeyboard, Dimens (MaxContentWidth, CompactHeightThresholdDp), TrackBadge (shared by Tracks settings and widget setup), HelpSheet ("How to use Tickdroid" for the Journal and Today)
-│   ├── today        // TodayScreen (pager), TodayViewModel, TodayRow (squares, streak, note line), NoteCard, TodayText (pure: dayKind, runText, squareWindow, levelFor; plus ICU titles)
+│   ├── common       // ValueLabels (T20–T24 texts), CloseWithKeyboard, Dimens (MaxContentWidth, CompactHeightThresholdDp), TrackBadge (shared by Tracks settings and widget setup), HelpSheet ("How to use Tickdroid" for the Journal and Today, and titled sheets such as About goals), GoalLabels (goal texts, GoalStatus, the inline target), IcuGoalFormat
+│   ├── today        // TodayScreen (pager), TodayViewModel, TodayRow (squares, streak, note line, Needed today), NoteCard, TodayText (pure: dayKind, runText, squareWindow, levelFor; plus ICU titles), GoalRing (ring, tooltip, flip), GoalRingModel and GoalRingGeometry (pure)
 │   ├── journal      // JournalScreen, JournalViewModel (with help bottom sheet), TickCell (shared with Today), JumpToTodayChip, TracksDownGrid + TracksDownLayout (pure maths), JournalDimens (shared grid constants)
-│   ├── settings     // SettingsScreen (Account, App), TracksSettingsScreen (+ NewTrackSheet), TrackDetailScreen (+ TrackDialogs, TrackIconRow, EmojiPickerSheet), TracksHelpSheet, SettingsRows (ToggleRow, SectionLabel), OfflineGuard, ScrollableRowFade, pure TrackOrder / IconChoices / ArchivedTracks, and the ViewModels
+│   ├── settings     // SettingsScreen (Account, App), TracksSettingsScreen (+ NewTrackSheet), TrackDetailScreen (+ TrackDialogs, TrackIconRow, EmojiPickerSheet), GoalScreen (+ GoalSheet, GoalDialogs, GoalViewModel), TracksHelpSheet, SettingsRows (ToggleRow, SectionLabel), OfflineGuard, ScrollableRowFade, pure TrackOrder / IconChoices / ArchivedTracks, and the ViewModels
 │   ├── theme        // Material You / dynamic color
 │   ├── RootViewModel, TickdroidApp (NavHost), Routes, MainNavigationBar
 └── di               // NetworkModule, DatabaseModule

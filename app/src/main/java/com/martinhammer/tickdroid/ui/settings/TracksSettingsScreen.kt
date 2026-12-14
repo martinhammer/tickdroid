@@ -72,6 +72,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.martinhammer.tickdroid.domain.TrackType
 import com.martinhammer.tickdroid.ui.common.UPDATE_REQUIRED
 import com.martinhammer.tickdroid.ui.common.MaxContentWidth
+import com.martinhammer.tickdroid.ui.common.goalLineText
+import com.martinhammer.tickdroid.ui.common.goalTargetInlineContent
+import com.martinhammer.tickdroid.ui.common.rememberGoalText
 import com.martinhammer.tickdroid.ui.common.TrackBadge
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
@@ -529,11 +532,21 @@ private fun TrackRow(
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(text = track.name, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = trackTypeLabel(track.type) + if (track.private) " · Private" else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                // The goal after Private, as the web's, wrapping onto a second line when long
+                // (D8c; no maxLines).
+                val typeLine = trackTypeLabel(track.type) + if (track.private) " · Private" else ""
+                val goalLine = goalLineText(row.goal, track, rememberGoalText(), prefix = "$typeLine · ")
+                val variant = MaterialTheme.colorScheme.onSurfaceVariant
+                if (goalLine != null) {
+                    Text(
+                        text = goalLine,
+                        inlineContent = goalTargetInlineContent(variant),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = variant,
+                    )
+                } else {
+                    Text(text = typeLine, style = MaterialTheme.typography.bodySmall, color = variant)
+                }
             }
             Spacer(Modifier.width(16.dp))
             Icon(
@@ -555,11 +568,11 @@ internal fun trackTypeLabel(type: TrackType): String = when (type) {
 
 
 /**
- * "Add track". `FloatingActionButton` has no `enabled`, so offline it draws Material's disabled
+ * "Add track" (and the Goal screen's "New goal"). `FloatingActionButton` has no `enabled`, so offline it draws Material's disabled
  * colours itself, reports disabled to accessibility, and [onClick] shows the offline toast.
  */
 @Composable
-internal fun AddTrackFab(online: Boolean, onClick: () -> Unit) {
+internal fun AddTrackFab(online: Boolean, onClick: () -> Unit, description: String = "Add track") {
     val colors = MaterialTheme.colorScheme
     FloatingActionButton(
         onClick = onClick,
@@ -569,6 +582,6 @@ internal fun AddTrackFab(online: Boolean, onClick: () -> Unit) {
         else FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
         modifier = Modifier.semantics { if (!online) disabled() },
     ) {
-        Icon(Icons.Filled.Add, contentDescription = "Add track")
+        Icon(Icons.Filled.Add, contentDescription = description)
     }
 }

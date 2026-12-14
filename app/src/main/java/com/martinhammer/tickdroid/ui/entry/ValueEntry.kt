@@ -312,7 +312,7 @@ private fun NumberCard(
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun SignedNumberInput(enabled: Boolean, content: @Composable () -> Unit) {
+internal fun SignedNumberInput(enabled: Boolean, content: @Composable () -> Unit) {
     if (!enabled) {
         content()
         return

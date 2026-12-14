@@ -582,4 +582,170 @@ class SyncManagerPullTest {
         assertEquals(0, runs.getValue(localIdOf(21)).maxValue)
         assertNull(runs.getValue(localIdOf(21)).minValue)
     }
+
+    // Goals (Tickbuddy 3.3.0). rig.today is 2026-10-28, a Wednesday.
+
+    private val goalTracks = """{"ocs":{"meta":{"status":"ok","statuscode":200},"data":[
+        {"id":30,"name":"Run","type":"boolean","sortOrder":1,"private":false},
+        {"id":31,"name":"Coffee","type":"counter","sortOrder":2,"private":false},
+        {"id":32,"name":"Read","type":"boolean","sortOrder":3,"private":false}]}}"""
+
+    private fun goalVersion(id: Long, goalId: Long, comparison: String, value: Int, unit: String, since: String, until: String? = null) =
+        """{"id":$id,"goalId":$goalId,"comparison":"$comparison","value":$value,"value2":null,"aggregate":null,""" +
+            """"period":{"type":"calendar","unit":"$unit","count":1},"options":null,"since":"$since",""" +
+            """"until":${until?.let { "\"$it\"" } ?: "null"}}"""
+
+    private val goalsJson = """{"ocs":{"meta":{"status":"ok","statuscode":200},"data":[
+        {"id":1,"trackId":30,"versions":[${goalVersion(10, 1, "atMost", 5, "week", "2026-09-01", "2026-10-05")},
+                                          ${goalVersion(11, 1, "atLeast", 3, "week", "2026-10-05")}]},
+        {"id":2,"trackId":31,"versions":[${goalVersion(20, 2, "atMost", 100, "month", "2026-10-01")}]},
+        {"id":3,"trackId":32,"versions":[${goalVersion(30, 3, "atLeast", 2, "week", "2026-10-01")}]},
+        {"id":4,"trackId":99,"versions":[${goalVersion(40, 4, "atLeast", 1, "week", "2026-10-01")}]}]}}"""
+
+    private fun goalStats(trackId: Long, goalId: Long, versionId: Long, from: String, to: String, progress: Long, state: String) =
+        """{"trackId":$trackId,"current":null,"maxValue":0,"goals":[{"goalId":$goalId,"versionId":$versionId,""" +
+            """"period":{"from":"$from","to":"$to"},"progress":$progress,"state":"$state","remaining":1,"daysLeft":5,""" +
+            """"current":{"isStreak":true,"length":4},"periodsMet":9,"periodsEvaluated":11,""" +
+            """"versions":[{"id":$versionId,"periodsMet":9,"periodsEvaluated":11}]}]}"""
+
+    private val goalStatsJson = """{"ocs":{"meta":{"status":"ok","statuscode":200},"data":[
+        ${goalStats(30, 1, 11, "2026-10-26", "2026-11-01", 2, "onTrack")},
+        ${goalStats(31, 2, 20, "2026-10-01", "2026-10-31", 50, "onTrack")},
+        ${goalStats(32, 3, 30, "2026-10-26", "2026-11-01", 1, "neededToday")}]}}"""
+
+    private val goalTicks = """{"ocs":{"meta":{"status":"ok","statuscode":200},"data":[
+        {"id":1,"trackId":30,"date":"2026-10-26","value":1},
+        {"id":2,"trackId":30,"date":"2026-10-27","value":1},
+        {"id":3,"trackId":30,"date":"2026-10-20","value":1},
+        {"id":4,"trackId":31,"date":"2026-10-20","value":5},
+        {"id":5,"trackId":31,"date":"2026-10-27","value":3},
+        {"id":6,"trackId":32,"date":"2026-10-27","value":1}]}}"""
+
+    private val window get() = rig.today.minusDays(30) to rig.today
+
+    @Test fun withGoals_goalsReadAndStored_unknownTrackSkipped_aDeletedGoalLeaves() = runTest {
+        rig.goals = true
+        rig.enqueueJson(goalTracks)
+        rig.enqueueAsset("ocs/empty.json")
+        rig.enqueueJson(goalsJson)
+
+        rig.syncManager.pull(window.first, window.second)
+
+        rig.takeApiRequest(); rig.takeApiRequest()
+        assertEquals("/ocs/v2.php/apps/tickbuddy/api/goals", rig.takeApiRequest().path)
+        val goals = rig.db.goalDao().getGoals()
+        assertEquals(listOf(1L, 2L, 3L), goals.map { it.serverId }.sorted())
+        assertEquals(localIdOf(30), goals.single { it.serverId == 1L }.trackLocalId)
+        val versions = rig.db.goalDao().getVersions().associateBy { it.serverId }
+        assertEquals(setOf(10L, 11L, 20L, 30L), versions.keys)
+        assertEquals("2026-10-05", versions.getValue(10).until)
+        assertEquals("calendar", versions.getValue(11).periodType)
+        assertEquals(1, versions.getValue(11).periodCount)
+
+        // The next read has no goal on Coffee: it leaves with its version.
+        rig.enqueueJson(goalTracks)
+        rig.enqueueAsset("ocs/empty.json")
+        rig.enqueueJson("""{"ocs":{"meta":{"status":"ok","statuscode":200},"data":[{"id":1,"trackId":30,"versions":[]}]}}""")
+        rig.syncManager.pull(window.first, window.second)
+        assertEquals(listOf(1L), rig.db.goalDao().getGoals().map { it.serverId })
+        assertTrue(rig.db.goalDao().getVersions().isEmpty())
+    }
+
+    @Test fun withGoals_aFailedGoalsReadKeepsTheStoredGoals_andThePullCarriesOn() = runTest {
+        rig.goals = true
+        rig.stats = true
+        rig.enqueueJson(goalTracks)
+        rig.enqueueAsset("ocs/empty.json")
+        rig.enqueueJson(goalsJson)
+        rig.enqueueJson(goalStatsJson)
+        rig.syncManager.pull(window.first, window.second)
+        val before = rig.db.goalDao().getVersions().toSet()
+
+        rig.enqueueJson(goalTracks)
+        rig.enqueueJson(goalTicks)
+        rig.enqueue(MockResponse().setResponseCode(200).setBody("<html>proxy</html>"))
+        rig.enqueueJson(goalStatsJson)
+        rig.syncManager.pull(window.first, window.second)
+
+        assertEquals(SyncStatus.Idle, rig.syncManager.status.value)
+        assertEquals(before, rig.db.goalDao().getVersions().toSet())
+        assertEquals("ticks still synced", 6, rig.db.tickDao().getRange(window.first.toString(), window.second.toString()).size)
+        assertEquals("stats still read", 3, rig.db.goalStatsDao().getStats().size)
+    }
+
+    @Test fun withoutGoals_noGoalsRequest_tablesLeftAlone() = runTest {
+        rig.stats = true
+        rig.enqueueJson(goalTracks)
+        rig.enqueueAsset("ocs/empty.json")
+        rig.enqueueJson(goalStatsJson)
+
+        rig.syncManager.pull(window.first, window.second)
+
+        rig.takeApiRequest(); rig.takeApiRequest()
+        assertTrue(rig.takeApiRequest().path!!.contains("/stats?"))
+        assertTrue(rig.db.goalDao().getGoals().isEmpty())
+        assertTrue("no goal stats stored without the flag", rig.db.goalStatsDao().getStats().isEmpty())
+    }
+
+    @Test fun withGoals_statsStoredWithTheSnapshot() = runTest {
+        rig.goals = true
+        rig.stats = true
+        rig.db.trackDao().insert(TrackEntity(serverId = 31, name = "Coffee", type = "counter", sortOrder = 2, private = false))
+        rig.db.trackDao().insert(TrackEntity(serverId = 32, name = "Read", type = "boolean", sortOrder = 3, private = false))
+        // An increment not yet confirmed: the server has 0 for today, the phone 4.
+        rig.db.tickDao().upsert(
+            TickEntity(serverId = null, trackLocalId = localIdOf(31), date = "2026-10-28", value = 4, dirty = true, pendingDelta = 4),
+        )
+        // A yes/no tick not yet confirmed: the server's value for the day is unknown.
+        rig.db.tickDao().upsert(TickEntity(serverId = null, trackLocalId = localIdOf(32), date = "2026-10-28", value = 1, dirty = true))
+        rig.enqueueJson(goalTracks)
+        rig.enqueueJson(goalTicks)
+        rig.enqueueJson(goalsJson)
+        rig.enqueueJson(goalStatsJson)
+
+        rig.syncManager.pull(window.first, window.second)
+
+        val stats = rig.db.goalStatsDao().getStats().associateBy { it.goalServerId }
+        val run = stats.getValue(1)
+        assertEquals(localIdOf(30), run.trackLocalId)
+        assertEquals(rig.today.toString(), run.asOf)
+        assertEquals(11L, run.versionServerId)
+        assertEquals("onTrack", run.state)
+        assertEquals(4, run.runLength)
+        assertEquals(true, run.runIsStreak)
+        assertEquals("2026-10-26", run.windowFrom)
+        assertEquals("progress 2, the phone's 2 days in the week", 0L, run.base)
+
+        // The whole month is in the phone's days: 50 − (5 + 3 + the server's 0 for today).
+        val coffee = stats.getValue(2)
+        assertEquals("2026-10-01", coffee.windowFrom)
+        assertEquals(42L, coffee.base)
+
+        val read = stats.getValue(3)
+        assertNull("a dirty yes/no day leaves no snapshot", read.windowFrom)
+        assertNull(read.base)
+        assertEquals(1L, read.progress)
+
+        assertEquals(9, rig.db.goalStatsDao().getVersionStats().single { it.versionServerId == 11L }.periodsMet)
+    }
+
+    @Test fun withGoals_progressAbove32Bits_unknownState_andAnUnreadableEntryIsLeftOut() = runTest {
+        rig.goals = true
+        rig.stats = true
+        rig.enqueueJson(goalTracks)
+        rig.enqueueAsset("ocs/empty.json")
+        rig.enqueueJson(goalsJson)
+        rig.enqueueJson(
+            """{"ocs":{"meta":{"status":"ok","statuscode":200},"data":[
+            ${goalStats(31, 2, 20, "2026-10-01", "2026-10-31", 6442450941, "somethingNew")},
+            {"trackId":30,"current":null,"maxValue":0,"goals":[{"goalId":1,"versionId":11,"progress":"lots","periodsMet":0,"periodsEvaluated":0}]}]}}""",
+        )
+
+        rig.syncManager.pull(window.first, window.second)
+
+        val stats = rig.db.goalStatsDao().getStats()
+        assertEquals(listOf(2L), stats.map { it.goalServerId })
+        assertEquals(6_442_450_941L, stats.single().progress)
+        assertEquals("somethingNew", stats.single().state)
+    }
 }

@@ -1,0 +1,2 @@
+Goals: set, change, end and delete a goal for each track. Requires Tickbuddy 3.3.0 or later.
+Today screen shows goal progress as a ring around the track's badge.

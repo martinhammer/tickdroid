@@ -102,7 +102,7 @@ class PushWorker @AssistedInject constructor(
             // devices, not just our own pushes. The journal's own pull-on-resume / PTR still
             // covers wider history; this is the periodic background refresh.
             val today = clock.today()
-            syncManager.pull(today.minusDays(PULL_WINDOW_DAYS), today)
+            syncManager.pull(today.minusDays(SYNC_WINDOW_DAYS), today)
         }
         // After the pull, so the journal and widgets already show what the server kept. Also
         // after a retry: the refused rows are gone, so a later run would never mention them.
@@ -112,7 +112,6 @@ class PushWorker @AssistedInject constructor(
     }
 
     private companion object {
-        const val PULL_WINDOW_DAYS = 30L
         const val TAG = "PushWorker"
     }
 

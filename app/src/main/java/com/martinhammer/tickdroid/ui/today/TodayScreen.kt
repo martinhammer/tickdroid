@@ -84,6 +84,7 @@ fun TodayScreen(
     onOpenAppSettings: () -> Unit,
     onOpenTracksSettings: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenGoal: (trackLocalId: Long) -> Unit = {},
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -223,6 +224,9 @@ fun TodayScreen(
                             onAdjustCounter = viewModel::adjustCounter,
                             onOpenNote = viewModel::openNote,
                             onOpenEntry = viewModel::openEntry,
+                            // A tooltip closes when the pager moves or the card or an entry opens.
+                            dismissTooltips = pagerState.isScrollInProgress || state.editing != null || state.entry != null,
+                            onOpenGoal = onOpenGoal,
                         )
                     }
                 }
@@ -263,7 +267,7 @@ fun TodayScreen(
     }
 
     if (showHelp) {
-        HelpSheet(todayHelpParagraphs(notes = state.notesSupported), onDismiss = { showHelp = false })
+        HelpSheet(todayHelpParagraphs(notes = state.notesSupported, goals = state.goalsSupported), onDismiss = { showHelp = false })
     }
 }
 
@@ -275,6 +279,8 @@ private fun TodayPage(
     onAdjustCounter: (trackLocalId: Long, date: LocalDate, delta: Int) -> Unit,
     onOpenNote: (trackLocalId: Long) -> Unit,
     onOpenEntry: (trackLocalId: Long) -> Unit,
+    dismissTooltips: Boolean = false,
+    onOpenGoal: (trackLocalId: Long) -> Unit = {},
 ) {
     val editable = state.isEditable(day)
     val context = LocalContext.current
@@ -301,6 +307,11 @@ private fun TodayPage(
                 onLockedTap = {
                     android.widget.Toast.makeText(context, LockedDayMessage, android.widget.Toast.LENGTH_SHORT).show()
                 },
+                // Always the real today's period, whatever day the page shows.
+                ring = state.rings[track.localId],
+                goalUpdateRequired = track.localId in state.goalUpdateRequired,
+                dismissTooltip = dismissTooltips,
+                onOpenGoal = { onOpenGoal(track.localId) },
             )
         }
     }

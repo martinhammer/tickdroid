@@ -70,6 +70,26 @@ class ServerFeatures @Inject constructor(@ApplicationContext context: Context) {
     /** Tickbuddy 3.2.0+: Choice tracks can be created. Only decides what New track offers. */
     val choiceTracks: StateFlow<Boolean> = _choiceTracks.asStateFlow()
 
+    private val _goals = MutableStateFlow(prefs.getBoolean(KEY_GOALS, false))
+
+    /** Tickbuddy 3.3.0+: goals (`/api/goals`, `goals` in stats, `firstDayOfWeek` in preferences). */
+    val goals: StateFlow<Boolean> = _goals.asStateFlow()
+
+    private val _firstDayOfWeek = MutableStateFlow(prefs.getInt(KEY_FIRST_DAY_OF_WEEK, -1).takeIf { it in 0..6 })
+
+    /**
+     * The user's week start as last read from `GET /api/preferences` (0 Sunday to 6 Saturday), or
+     * null when never read. Kept with the flags, so it goes on sign-out too.
+     */
+    val firstDayOfWeek: StateFlow<Int?> = _firstDayOfWeek.asStateFlow()
+
+    /** Stores a week start just read; anything outside 0 to 6 is ignored. */
+    fun storeFirstDayOfWeek(day: Int) {
+        if (day !in 0..6 || day == _firstDayOfWeek.value) return
+        prefs.edit().putInt(KEY_FIRST_DAY_OF_WEEK, day).apply()
+        _firstDayOfWeek.value = day
+    }
+
     /** Stores what [capability] says. A missing capability (or flag) means false. */
     fun update(capability: TickbuddyCapability?) {
         store(_archivedTracks, KEY_ARCHIVED_TRACKS, archivedTracksFlag(capability))
@@ -81,6 +101,7 @@ class ServerFeatures @Inject constructor(@ApplicationContext context: Context) {
         store(_stats, KEY_STATS, statsFlag(capability))
         store(_numberTracks, KEY_NUMBER_TRACKS, numberTracksFlag(capability))
         store(_choiceTracks, KEY_CHOICE_TRACKS, choiceTracksFlag(capability))
+        store(_goals, KEY_GOALS, goalsFlag(capability))
     }
 
     private fun store(flow: MutableStateFlow<Boolean>, key: String, value: Boolean) {
@@ -101,6 +122,8 @@ class ServerFeatures @Inject constructor(@ApplicationContext context: Context) {
         _stats.value = false
         _numberTracks.value = false
         _choiceTracks.value = false
+        _goals.value = false
+        _firstDayOfWeek.value = null
     }
 
     private companion object {
@@ -113,6 +136,8 @@ class ServerFeatures @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_STATS = "stats"
         const val KEY_NUMBER_TRACKS = "number_tracks"
         const val KEY_CHOICE_TRACKS = "choice_tracks"
+        const val KEY_GOALS = "goals"
+        const val KEY_FIRST_DAY_OF_WEEK = "first_day_of_week"
     }
 }
 
@@ -143,3 +168,6 @@ internal fun numberTracksFlag(capability: TickbuddyCapability?): Boolean =
 
 internal fun choiceTracksFlag(capability: TickbuddyCapability?): Boolean =
     capability?.features?.get("choiceTracks") == true
+
+internal fun goalsFlag(capability: TickbuddyCapability?): Boolean =
+    capability?.features?.get("goals") == true

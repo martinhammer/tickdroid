@@ -17,11 +17,12 @@ Key features available now:
 * Two-way sync with Tickbuddy back-end
 * Two screens to view and log your data: Today and Journal
 * Four track types: Yes/No, Counter, Number, Choice
-* Add / remove / rename / toggle private / reorder / archive tracks
+* Add / remove / rename / toggle private / reorder / archive tracks / manage goals
 * Custom colours and emoji icons for tracks
+* Goals with a progress ring round each track's badge on Today screen
 * Settings to control editable days, light / dark theme setting, journal screen layout, journal grid density
 * Landscape mode is handled gracefully
-* Three types of homepage widgets
+* Three types of home screen widgets
 
 Many more features are planned for the future, check out the [product roadmap](https://tickbuddy.app/features/#roadmap). Get in touch if you have any requests or suggestions.
 
@@ -42,11 +43,11 @@ Feel free to get in touch and/or submit an issue.
 <table>
   <tr>
     <td align="center" valign="top" width="33%">
-      <img src="screenshots/Today_20261122_01.png" width="240" alt="Today screen, light theme"><br>
+      <img src="screenshots/Today_20261214_01.png" width="240" alt="Today screen, light theme"><br>
       <sub>Today screen – light theme, default colours and headings</sub>
     </td>
     <td align="center" valign="top" width="33%">
-      <img src="screenshots/Today_20261122_02.png" width="240" alt="Today screen, dark theme, with icons"><br>
+      <img src="screenshots/Today_20261214_02.png" width="240" alt="Today screen, dark theme, with icons"><br>
       <sub>Today screen – dark theme, with custom colours and emojis</sub>
     </td>
     <td align="center" valign="top" width="33%">
@@ -74,11 +75,11 @@ Feel free to get in touch and/or submit an issue.
       <sub>App settings</sub>
     </td>
     <td align="center" valign="top">
-      <img src="screenshots/Tracks_20261122_01.png" width="240" alt="Track settings list"><br>
+      <img src="screenshots/Tracks_20261214_01.png" width="240" alt="Track settings list"><br>
       <sub>Track settings – list</sub>
     </td>
     <td align="center" valign="top">
-      <img src="screenshots/Tracks_20261122_02.png" width="240" alt="Individual track settings"><br>
+      <img src="screenshots/Tracks_20261214_02.png" width="240" alt="Individual track settings"><br>
       <sub>Track settings – individual track</sub>
     </td>
   </tr>

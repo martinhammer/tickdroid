@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.martinhammer.tickdroid.data.network.NetworkMonitor
+import com.martinhammer.tickdroid.data.repository.GoalRepository
 import com.martinhammer.tickdroid.data.prefs.EditableDays
 import com.martinhammer.tickdroid.data.prefs.UiPreferences
 import com.martinhammer.tickdroid.data.repository.NoteRepository
@@ -14,6 +15,7 @@ import com.martinhammer.tickdroid.data.repository.TrackRepository
 import com.martinhammer.tickdroid.data.repository.TrackRunRepository
 import com.martinhammer.tickdroid.data.sync.ServerFeatures
 import com.martinhammer.tickdroid.data.sync.SyncManager
+import com.martinhammer.tickdroid.data.sync.SYNC_WINDOW_DAYS
 import com.martinhammer.tickdroid.data.sync.SyncStatus
 import com.martinhammer.tickdroid.data.time.Clock
 import com.martinhammer.tickdroid.domain.Tick
@@ -63,6 +65,11 @@ data class TodayUiState(
     /** The Number or Choice day being entered. Never open together with [editing]. */
     val entry: EntryTarget? = null,
     val loaded: Boolean = false,
+    /** Each goal track's ring, by track local id; empty without the server's `goals` flag. */
+    val rings: Map<Long, GoalRingModel> = emptyMap(),
+    /** Tracks whose goal this Tickdroid can't read (row 7: no ring, TalkBack says so). */
+    val goalUpdateRequired: Set<Long> = emptySet(),
+    val goalsSupported: Boolean = false,
 ) {
     fun isEditable(date: LocalDate): Boolean = editableDays.isEditable(date, today)
 }
@@ -80,7 +87,7 @@ data class TodayUiState(
 @HiltViewModel
 class TodayViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
-    trackRepository: TrackRepository,
+    private val trackRepository: TrackRepository,
     private val tickRepository: TickRepository,
     private val noteRepository: NoteRepository,
     trackRunRepository: TrackRunRepository,
@@ -90,6 +97,7 @@ class TodayViewModel @Inject constructor(
     networkMonitor: NetworkMonitor,
     private val uiPreferences: UiPreferences,
     private val clock: Clock,
+    goalRepository: GoalRepository,
 ) : ViewModel() {
 
     private val _today = MutableStateFlow(clock.today())
@@ -125,6 +133,40 @@ class TodayViewModel @Inject constructor(
 
     private val runs = combine(serverFeatures.stats, trackRunRepository.observeRuns()) { supported, runs ->
         if (supported) runs else emptyMap()
+    }
+
+    private data class Goals(
+        val supported: Boolean,
+        val rings: Map<Long, GoalRingModel>,
+        val updateRequired: Set<Long>,
+    )
+
+    /**
+     * The rings (decision 3): goals, their standings and the phone's own rows from today − 30
+     * (the days it keeps in sync), always for the real today. Nothing is read without `goals`.
+     */
+    private val goals = serverFeatures.goals.flatMapLatest { supported ->
+        if (!supported) {
+            flowOf(Goals(false, emptyMap(), emptySet()))
+        } else {
+            val ringTicks = _today.flatMapLatest { today -> tickRepository.observeRange(today.minusDays(SYNC_WINDOW_DAYS), today) }
+            combine(
+                trackRepository.observeTracks(),
+                goalRepository.observeGoals(),
+                goalRepository.observeStandings(),
+                ringTicks,
+                _today,
+            ) { tracks, goals, standings, ticks, today ->
+                val rings = mutableMapOf<Long, GoalRingModel>()
+                val updateRequired = mutableSetOf<Long>()
+                tracks.forEach { track ->
+                    val goal = goals[track.localId] ?: return@forEach
+                    if (goalNeedsUpdate(track, goal, today)) updateRequired += track.localId
+                    goalRingModel(track, goal, standings[track.localId], ticks, today)?.let { rings[track.localId] = it }
+                }
+                Goals(true, rings, updateRequired)
+            }
+        }
     }
 
     private data class Content(
@@ -177,7 +219,7 @@ class TodayViewModel @Inject constructor(
         Position(today, day, fromJournal, editing, entry)
     }
 
-    val state: StateFlow<TodayUiState> = combine(content, settings, sync, position) { c, s, (pull, issue), p ->
+    val state: StateFlow<TodayUiState> = combine(content, settings, sync, position, goals) { c, s, (pull, issue), p, g ->
         TodayUiState(
             tracks = if (s.showPrivate) c.tracks else c.tracks.filterNot { it.private },
             hasHiddenPrivateTracks = !s.showPrivate && c.tracks.any { it.private },
@@ -196,6 +238,9 @@ class TodayViewModel @Inject constructor(
             editing = p.editing,
             entry = p.entry,
             loaded = true,
+            rings = g.rings,
+            goalUpdateRequired = g.updateRequired,
+            goalsSupported = g.supported,
         )
     }.stateIn(
         scope = viewModelScope,

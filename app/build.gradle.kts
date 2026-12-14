@@ -16,8 +16,8 @@ android {
         applicationId = "com.martinhammer.tickdroid"
         minSdk = 31
         targetSdk = 36
-        versionCode = 14
-        versionName = "1.6.1"
+        versionCode = 15
+        versionName = "1.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -66,6 +66,10 @@ android {
     sourceSets {
         // MigrationTestHelper reads the exported Room schemas as test assets.
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
+        // Test code both suites run: the goal-text fixture runner, through the JVM's formatter
+        // and through the phone's ICU.
+        getByName("test").kotlin.directories.add("$projectDir/src/sharedTest/java")
+        getByName("androidTest").kotlin.directories.add("$projectDir/src/sharedTest/java")
     }
     packaging {
         resources {

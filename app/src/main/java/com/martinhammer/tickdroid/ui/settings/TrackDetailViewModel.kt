@@ -4,16 +4,20 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.martinhammer.tickdroid.data.network.NetworkMonitor
+import com.martinhammer.tickdroid.data.repository.GoalRepository
 import com.martinhammer.tickdroid.data.repository.TrackPrefsRepository
 import com.martinhammer.tickdroid.data.repository.TrackRepository
 import com.martinhammer.tickdroid.data.sync.ServerFeatures
 import com.martinhammer.tickdroid.data.sync.TrackChange
 import com.martinhammer.tickdroid.data.sync.TrackEditor
 import com.martinhammer.tickdroid.data.sync.cleanUnit
+import com.martinhammer.tickdroid.data.time.Clock
 import com.martinhammer.tickdroid.domain.CellLabel
 import com.martinhammer.tickdroid.domain.Track
 import com.martinhammer.tickdroid.domain.TrackPrefs
 import com.martinhammer.tickdroid.domain.cleanTrackName
+import com.martinhammer.tickdroid.ui.common.GoalStatus
+import com.martinhammer.tickdroid.ui.common.goalStatusOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +51,8 @@ data class TrackDetailUiState(
     val savingUnit: Boolean = false,
     /** The option whose rename is saving, by place. */
     val renamingOption: Int? = null,
+    /** The track's goal for the Goal row; null without the server's `goals` flag (no row). */
+    val goal: GoalStatus? = null,
 )
 
 /** What the Number or Choice settings show while a change is on its way (as `pendingPrivate`). */
@@ -88,6 +94,8 @@ class TrackDetailViewModel @Inject constructor(
     networkMonitor: NetworkMonitor,
     private val trackEditor: TrackEditor,
     serverFeatures: ServerFeatures,
+    goalRepository: GoalRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val localId: Long = checkNotNull(savedStateHandle["localId"]) {
@@ -125,7 +133,8 @@ class TrackDetailViewModel @Inject constructor(
         prefsRepository.observeAll(),
         busy,
         serverFeatures.archivedTracks,
-    ) { tracks, prefsByServerId, busy, archiveSupported ->
+        combine(serverFeatures.goals, goalRepository.observeGoals()) { flag, goals -> if (flag) goals else null },
+    ) { tracks, prefsByServerId, busy, archiveSupported, goals ->
         val found = tracks.firstOrNull { it.localId == localId }
         // An archived track has no track screen: archived elsewhere, it reads "Track not found.",
         // like a track deleted elsewhere.
@@ -149,6 +158,7 @@ class TrackDetailViewModel @Inject constructor(
             typeSettings = busy.type,
             savingUnit = busy.savingUnit,
             renamingOption = busy.renamingOption,
+            goal = if (goals != null && track != null) goalStatusOf(goals[track.localId], track, clock.today()) else null,
         )
     }.stateIn(
         scope = viewModelScope,

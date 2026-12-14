@@ -3,6 +3,10 @@ package com.martinhammer.tickdroid.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.martinhammer.tickdroid.data.network.NetworkMonitor
+import com.martinhammer.tickdroid.data.repository.GoalRepository
+import com.martinhammer.tickdroid.data.time.Clock
+import com.martinhammer.tickdroid.ui.common.GoalStatus
+import com.martinhammer.tickdroid.ui.common.goalStatusOf
 import com.martinhammer.tickdroid.data.repository.TrackPrefsRepository
 import com.martinhammer.tickdroid.data.repository.TrackRepository
 import com.martinhammer.tickdroid.data.sync.ServerFeatures
@@ -33,6 +37,8 @@ import javax.inject.Inject
 data class TrackRowState(
     val track: Track,
     val prefs: TrackPrefs,
+    /** The track's goal for its grey line (D8c); null without `goals` and on archived rows. */
+    val goal: GoalStatus? = null,
 )
 
 data class TracksSettingsUiState(
@@ -79,16 +85,21 @@ class TracksSettingsViewModel @Inject constructor(
     networkMonitor: NetworkMonitor,
     private val trackEditor: TrackEditor,
     serverFeatures: ServerFeatures,
+    goalRepository: GoalRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
     /** Every row in Room, archived included, in Room's (i.e. the server's last known) order. */
     private val allRows: StateFlow<List<TrackRowState>?> = combine(
         trackRepository.observeAllTracks(),
         prefsRepository.observeAll(),
-    ) { tracks, prefsByServerId ->
+        combine(serverFeatures.goals, goalRepository.observeGoals()) { flag, goals -> if (flag) goals else null },
+    ) { tracks, prefsByServerId, goals ->
+        val today = clock.today()
         tracks.map { track ->
             val prefs = track.serverId?.let { prefsByServerId[it] } ?: TrackPrefs()
-            TrackRowState(track = track, prefs = prefs)
+            val goal = if (goals != null && !track.archived) goalStatusOf(goals[track.localId], track, today) else null
+            TrackRowState(track = track, prefs = prefs, goal = goal)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
 

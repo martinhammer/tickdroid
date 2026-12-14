@@ -3,6 +3,14 @@ package com.martinhammer.tickdroid.ui.settings
 import com.martinhammer.tickdroid.domain.CellLabel
 import androidx.lifecycle.SavedStateHandle
 import com.martinhammer.tickdroid.data.network.NetworkMonitor
+import com.martinhammer.tickdroid.data.repository.GoalRepository
+import com.martinhammer.tickdroid.data.time.Clock
+import com.martinhammer.tickdroid.domain.Comparison
+import com.martinhammer.tickdroid.domain.Goal
+import com.martinhammer.tickdroid.domain.GoalPeriod
+import com.martinhammer.tickdroid.domain.GoalVersion
+import com.martinhammer.tickdroid.domain.PeriodUnit
+import com.martinhammer.tickdroid.ui.common.GoalStatus
 import com.martinhammer.tickdroid.data.repository.TrackPrefsRepository
 import com.martinhammer.tickdroid.data.repository.TrackRepository
 import com.martinhammer.tickdroid.data.sync.ServerFeatures
@@ -43,9 +51,16 @@ class TrackDetailViewModelTest {
     private val online = MutableStateFlow(true)
     private val trackRepository = mockk<TrackRepository> { every { observeAllTracks() } returns tracks }
     private val archiveFlag = MutableStateFlow(true)
-    private val serverFeatures = mockk<ServerFeatures> { every { archivedTracks } returns archiveFlag }
+    private val goalsFlag = MutableStateFlow(true)
+    private val serverFeatures = mockk<ServerFeatures> {
+        every { archivedTracks } returns archiveFlag
+        every { goals } returns goalsFlag
+    }
     private val prefsRepository = mockk<TrackPrefsRepository> { every { observeAll() } returns prefs }
     private val networkMonitor = mockk<NetworkMonitor> { every { isOnline } returns online }
+    private val goalMap = MutableStateFlow<Map<Long, Goal>>(emptyMap())
+    private val goalRepository = mockk<GoalRepository> { every { observeGoals() } returns goalMap }
+    private val clock = mockk<Clock> { every { today() } returns LocalDate.of(2026, 12, 9) }
     private val editor = mockk<TrackEditor>()
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -57,6 +72,7 @@ class TrackDetailViewModelTest {
     private fun TestScope.harness(): Harness {
         val vm = TrackDetailViewModel(
             SavedStateHandle(mapOf("localId" to 1L)), trackRepository, prefsRepository, networkMonitor, editor, serverFeatures,
+            goalRepository, clock,
         )
         val events = mutableListOf<TrackDetailEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
@@ -307,5 +323,35 @@ class TrackDetailViewModelTest {
         h.vm.setOrderedScale(true)
         coVerify { prefsRepository.setCellLabel(10, CellLabel.Place) }
         coVerify(exactly = 0) { editor.setOrderedScale(any(), any()) }
+    }
+
+    // --- The Goal row (G1) ---
+
+    private fun version(id: Long, since: String, until: String? = null, comparison: Comparison? = Comparison.AtLeast) = GoalVersion(
+        serverId = id, comparison = comparison, value = 5, value2 = null, aggregate = null,
+        period = GoalPeriod.of(PeriodUnit.Week, 1), options = emptyList(),
+        since = LocalDate.parse(since), until = until?.let(LocalDate::parse),
+    )
+
+    @Test fun `the Goal row says what the track's goal is`() = runTest {
+        val h = harness()
+        assertEquals(GoalStatus.NoGoalYet, h.vm.state.value.goal)
+
+        goalMap.value = mapOf(1L to Goal(7, 1, listOf(version(70, "2026-11-30"))))
+        val current = h.vm.state.value.goal as GoalStatus.Current
+        assertEquals(5L, current.fields.value)
+
+        goalMap.value = mapOf(1L to Goal(7, 1, listOf(version(70, "2026-11-02", until = "2026-11-30"))))
+        assertEquals(GoalStatus.NoActiveGoal, h.vm.state.value.goal)
+
+        goalMap.value = mapOf(1L to Goal(7, 1, listOf(version(70, "2026-11-30", comparison = null))))
+        assertTrue(h.vm.state.value.goal is GoalStatus.UpdateRequired)
+    }
+
+    @Test fun `no Goal row without the server's goals`() = runTest {
+        goalsFlag.value = false
+        goalMap.value = mapOf(1L to Goal(7, 1, listOf(version(70, "2026-11-30"))))
+        val h = harness()
+        assertNull(h.vm.state.value.goal)
     }
 }

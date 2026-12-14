@@ -43,6 +43,22 @@ fun numberFromWire(p: JsonPrimitive): Int? {
     return milli.toIntInRange()
 }
 
+/**
+ * [numberFromWire] without the tick limit, for totals that can pass it: a goal's `progress` and
+ * `remaining` (a Number's sum over 99 months, in thousandths). The same exact reading of the
+ * number's own text; null when it isn't a number, has more than 3 decimals or passes a Long.
+ */
+fun numberFromWireLong(p: JsonPrimitive): Long? {
+    if (p is JsonNull) return null
+    val text = p.content.trim()
+    if (!WIRE_NUMBER.matches(text)) return null
+    return try {
+        BigDecimal(text).movePointRight(3).setScale(0, RoundingMode.UNNECESSARY).longValueExact()
+    } catch (_: ArithmeticException) {
+        null // more than 3 decimals, or beyond a Long
+    }
+}
+
 /** The value for the API: a point, no grouping, no exponent, no trailing zeros (10400 → "10.4"). */
 fun numberToWire(milli: Int): String =
     BigDecimal.valueOf(milli.toLong(), 3).stripTrailingZeros().let {
@@ -62,9 +78,13 @@ fun roundMilli(milli: Int, decimalPlaces: Int): Long =
  * [locale]'s own separators and minus sign, grouped or not. A value that rounds to zero has no
  * minus ("0.0", never "−0.0").
  */
-fun formatNumber(milli: Int, decimalPlaces: Int, locale: Locale, grouping: Boolean): String {
+fun formatNumber(milli: Int, decimalPlaces: Int, locale: Locale, grouping: Boolean): String =
+    formatNumber(milli.toLong(), decimalPlaces, locale, grouping)
+
+/** [formatNumber] for totals beyond the tick limit (a goal's progress over a long period). */
+fun formatNumber(milli: Long, decimalPlaces: Int, locale: Locale, grouping: Boolean): String {
     val places = decimalPlaces.coerceIn(0, MAX_DECIMAL_PLACES)
-    var rounded = roundedDecimal(BigDecimal.valueOf(milli.toLong(), 3), places)
+    var rounded = roundedDecimal(BigDecimal.valueOf(milli, 3), places)
     if (rounded.signum() == 0) rounded = BigDecimal.ZERO.setScale(places)
     return numberFormat(locale, places, grouping).format(rounded)
 }

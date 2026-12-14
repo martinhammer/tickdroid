@@ -29,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextRange
@@ -91,7 +92,7 @@ class TrackSettingsUiTest {
         rule.onNodeWithTag("newTrackType-number").performClick()
         rule.onNodeWithTag("newTrackUnit").performTextInput("km")
         rule.onNodeWithText("Allow negative values").performClick()
-        rule.onNodeWithText("Add track").performClick()
+        rule.onNodeWithText("Add track").performScrollTo().performClick()
         assertEquals(TrackType.Number, added?.first)
         assertEquals("km", added?.second?.unit)
         assertEquals(1, added?.second?.decimalPlaces)
@@ -116,7 +117,7 @@ class TrackSettingsUiTest {
         rule.onNodeWithTag("newTrackOption-1").performTextInput("Sad")
         rule.onNodeWithTag("addOption").performClick()
         rule.onNodeWithTag("newTrackOption-2").performTextInput("Normal")
-        rule.onNodeWithText("Add track").assertIsEnabled().performClick()
+        rule.onNodeWithText("Add track").performScrollTo().assertIsEnabled().performClick()
         assertEquals(listOf("Happy", "Sad", "Normal"), added?.options)
     }
 

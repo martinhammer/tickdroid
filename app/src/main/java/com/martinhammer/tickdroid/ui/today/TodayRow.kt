@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -55,7 +56,11 @@ import com.martinhammer.tickdroid.domain.Tick
 import com.martinhammer.tickdroid.domain.Track
 import com.martinhammer.tickdroid.domain.TrackPrefs
 import com.martinhammer.tickdroid.domain.TrackRun
+import com.martinhammer.tickdroid.R
+import com.martinhammer.tickdroid.ui.common.GOAL_UPDATE_REQUIRED
 import com.martinhammer.tickdroid.ui.common.MaxContentWidth
+import com.martinhammer.tickdroid.ui.common.NEEDED_TODAY
+import com.martinhammer.tickdroid.ui.common.rememberGoalText
 import com.martinhammer.tickdroid.ui.common.TrackBadge
 import com.martinhammer.tickdroid.ui.journal.TickCell
 import java.time.LocalDate
@@ -107,7 +112,14 @@ internal fun TodayRow(
     onOpenNote: () -> Unit,
     onLockedTap: () -> Unit,
     onOpenEntry: () -> Unit = {},
+    ring: GoalRingModel? = null,
+    goalUpdateRequired: Boolean = false,
+    dismissTooltip: Boolean = false,
+    onOpenGoal: () -> Unit = {},
 ) {
+    // "Needed today" follows the real today; today's square is outlined only on today's page.
+    val needed = ring?.neededToday == true
+    val goalText = rememberGoalText()
     // Notes open only on a day that can be changed, and only when the server keeps notes. On a
     // locked day the name and the note still answer a tap, with the cell's locked-day toast.
     val canWriteNote = notesSupported && editable
@@ -123,7 +135,19 @@ internal fun TodayRow(
         // NoteLineGap under line 2, not under the 48dp cell, so it is placed by hand.
         Layout(
             content = {
-                TrackBadge(track, prefs)
+                if (ring != null) {
+                    GoalBadge(
+                        track = track,
+                        prefs = prefs,
+                        model = ring,
+                        today = today,
+                        goalText = goalText,
+                        dismiss = dismissTooltip,
+                        onOpenGoal = onOpenGoal,
+                    )
+                } else {
+                    TrackBadge(track, prefs)
+                }
                 Column {
                     NameLine(
                         name = track.name,
@@ -132,6 +156,8 @@ internal fun TodayRow(
                         editable = editable,
                         hasNote = note != null,
                         onOpenNote = noteTap,
+                        // Row 7: a goal it can't read has no button, so the name says so.
+                        description = if (goalUpdateRequired) "${track.name}. $GOAL_UPDATE_REQUIRED" else null,
                     )
                     Spacer(Modifier.height(LineGap))
                     FlowRow(
@@ -148,6 +174,7 @@ internal fun TodayRow(
                             shown = day,
                             ticks = ticks,
                             run = run,
+                            neededOutline = needed && day == today,
                             modifier = Modifier.align(Alignment.CenterVertically),
                         )
                         val text = if (showRun) runText(run) else null
@@ -184,6 +211,7 @@ internal fun TodayRow(
                         onAdjustCounter = onAdjustCounter,
                     )
                 }
+                if (needed) NeededTodayLine()
                 if (notesSupported && note != null) {
                     NoteLine(
                         trackName = track.name,
@@ -202,20 +230,45 @@ internal fun TodayRow(
             val linesWidth = (constraints.maxWidth - textX - CellGap.roundToPx() - cell.width).coerceAtLeast(0)
             val lines = measurables[1].measure(loose.copy(maxWidth = linesWidth))
             val noteWidth = (constraints.maxWidth - textX).coerceAtLeast(0)
-            val noteLine = measurables.getOrNull(3)?.measure(loose.copy(maxWidth = noteWidth))
+            // Row 10g: "Needed today" is placed as the note line is, 4dp under line 2, and a
+            // note then hangs 8dp under it; badge and cell stay centred on lines 1 and 2.
+            val neededLine = if (needed) measurables[3].measure(loose.copy(maxWidth = noteWidth)) else null
+            val noteLine = measurables.getOrNull(if (needed) 4 else 3)?.measure(loose.copy(maxWidth = noteWidth))
             val pair = maxOf(badge.height, lines.height, cell.height)
             val linesY = (pair - lines.height) / 2
-            val noteY = linesY + lines.height + NoteLineGap.roundToPx()
-            val height = maxOf(pair, noteLine?.let { noteY + it.height } ?: 0)
+            val neededY = linesY + lines.height + LineGap.roundToPx()
+            val noteY = (neededLine?.let { neededY + it.height } ?: (linesY + lines.height)) + NoteLineGap.roundToPx()
+            val height = maxOf(pair, neededLine?.let { neededY + it.height } ?: 0, noteLine?.let { noteY + it.height } ?: 0)
             layout(constraints.maxWidth, height) {
                 badge.placeRelative(0, (pair - badge.height) / 2)
                 lines.placeRelative(textX, linesY)
                 cell.placeRelative(constraints.maxWidth - cell.width, (pair - cell.height) / 2)
+                neededLine?.placeRelative(textX, neededY)
                 noteLine?.placeRelative(textX, noteY)
             }
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+/** "◎ Needed today" (D1, D8k): the target in the streak's grey, the words bold in `onSurface`. */
+@Composable
+private fun NeededTodayLine() {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("todayNeeded")) {
+        Icon(
+            painterResource(R.drawable.ic_goal),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            NEEDED_TODAY,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
 }
 
 /** The name, one line with an ellipsis, and straight after it the note icon (as `TrackTitle`). */
@@ -227,6 +280,7 @@ private fun NameLine(
     editable: Boolean,
     hasNote: Boolean,
     onOpenNote: () -> Unit,
+    description: String? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -257,6 +311,7 @@ private fun NameLine(
                         Modifier
                     },
                 )
+                .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
                 .testTag("todayName"),
         )
         if (showNoteIcon) {
@@ -354,6 +409,7 @@ private fun Squares(
     ticks: Map<TickKey, Tick>,
     run: TrackRun?,
     modifier: Modifier = Modifier,
+    neededOutline: Boolean = false,
 ) {
     val empty = MaterialTheme.colorScheme.surfaceContainerHighest
     // The app's own theme setting, not the system's: read from the scheme it produced.
@@ -388,14 +444,15 @@ private fun Squares(
                 val out = OutlineGap.toPx() + OutlineWidth.toPx() / 2
                 val stroke = OutlineWidth.toPx()
                 drawRoundRect(
-                    color = outline,
+                    // Needed today (D8k): solid, in the track's colour.
+                    color = if (neededOutline) full else outline,
                     topLeft = Offset(left - out, inset - out),
                     size = Size(square + out * 2, square + out * 2),
                     cornerRadius = CornerRadius(SquareCorner.toPx() + out),
                     style = Stroke(
                         width = stroke,
                         // An entry, not `value > 0`: a Number of 0 is one.
-                        pathEffect = if (level > 0) null else PathEffect.dashPathEffect(floatArrayOf(stroke * 1.5f, stroke)),
+                        pathEffect = if (level > 0 || neededOutline) null else PathEffect.dashPathEffect(floatArrayOf(stroke * 1.5f, stroke)),
                     ),
                 )
             }

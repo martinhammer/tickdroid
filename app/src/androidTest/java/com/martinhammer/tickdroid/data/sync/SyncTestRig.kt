@@ -46,6 +46,7 @@ class SyncTestRig {
     @Volatile var notes = false
     @Volatile var notesAppend = false
     @Volatile var stats = false
+    @Volatile var goals = false
 
     /** The phone's today, as the sync layer sees it (stats are asked for as of this day). */
     @Volatile var today: LocalDate = LocalDate.of(2026, 10, 28)
@@ -88,7 +89,7 @@ class SyncTestRig {
         """{"ocs":{"meta":{"status":"ok","statuscode":200},"data":{"capabilities":""" +
             """{"tickbuddy":{"version":"1.3.0","apiVersion":1,"features":{"archivedTracks":$archivedTracks,""" +
             """"booleanSet":$booleanSet,"counterIncrement":$counterIncrement,"idempotencyKey":$idempotencyKey,""" +
-            """"notes":$notes,"notesAppend":$notesAppend,"stats":$stats}}}}}}""",
+            """"notes":$notes,"notesAppend":$notesAppend,"stats":$stats,"goals":$goals}}}}}}""",
     )
 
     /** Stores the flags above in [serverFeatures] straight away, as a pull would. */
@@ -103,6 +104,7 @@ class SyncTestRig {
                     "notes" to notes,
                     "notesAppend" to notesAppend,
                     "stats" to stats,
+                    "goals" to goals,
                 ),
             ),
         )
@@ -151,6 +153,8 @@ class SyncTestRig {
         trackRunDao = db.trackRunDao(),
         clock = clock,
         trackOptionDao = db.trackOptionDao(),
+        goalDao = db.goalDao(),
+        goalStatsDao = db.goalStatsDao(),
     )
 
     /** The next request that isn't the capabilities call every pull starts with. */

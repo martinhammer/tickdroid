@@ -1,8 +1,10 @@
 package com.martinhammer.tickdroid.data.remote
 
 import com.martinhammer.tickdroid.data.remote.dto.CapabilitiesData
+import com.martinhammer.tickdroid.data.remote.dto.GoalDto
 import com.martinhammer.tickdroid.data.remote.dto.NoteDto
 import com.martinhammer.tickdroid.data.remote.dto.NoteTextResponse
+import com.martinhammer.tickdroid.data.remote.dto.PreferencesDto
 import com.martinhammer.tickdroid.data.remote.dto.StatsDto
 import com.martinhammer.tickdroid.data.remote.dto.TickDto
 import com.martinhammer.tickdroid.data.remote.dto.TickRawValueResponse
@@ -228,4 +230,90 @@ interface TickbuddyApi {
         @Query("today") today: String,
         @Query("includeAllTypes") includeAllTypes: Boolean? = null,
     ): OcsEnvelope<List<StatsDto>>
+
+    // Goals (capability `goals`, Tickbuddy 3.3.0). Form-encoded as the track calls, so the
+    // server's form parsing is the one the web already proves. The goal fields: `comparison`,
+    // `value`, `value2` only with `between`, `aggregate` only on a Number, `period[unit]` and
+    // `period[count]` (never `period[type]`: left out it means fixed for 2 or more days and
+    // calendar otherwise, and a fix keeps the version's own while it still fits), and `options[]`
+    // on a Choice, ascending. Values as `numberToWire` for a Number, whole numbers otherwise. Null
+    // fields are left out. [idempotencyKey] (a quoted UUID) only with capability `idempotencyKey`.
+
+    /** `GET /api/preferences`: only `firstDayOfWeek` is read (with `goals`). */
+    @GET("/ocs/v2.php/apps/tickbuddy/api/preferences")
+    suspend fun getPreferences(): OcsEnvelope<PreferencesDto>
+
+    /** Every track's goals with every version, oldest first (no `trackId`), archived tracks' included. */
+    @GET("/ocs/v2.php/apps/tickbuddy/api/goals")
+    suspend fun getGoals(): OcsEnvelope<List<GoalDto>>
+
+    /** 201 with the goal. `409 goalExists` when the track has one, also after it ended. */
+    @FormUrlEncoded
+    @POST("/ocs/v2.php/apps/tickbuddy/api/goals")
+    suspend fun createGoal(
+        @Field("trackId") trackId: Long,
+        @Field("comparison") comparison: String,
+        @Field("value") value: String,
+        @Field("value2") value2: String?,
+        @Field("aggregate") aggregate: String?,
+        @Field("period[unit]") periodUnit: String,
+        @Field("period[count]") periodCount: Int,
+        @Field("options[]") options: List<Int>?,
+        @Field("since") since: String,
+        @Header("Idempotency-Key") idempotencyKey: String?,
+    ): OcsEnvelope<GoalDto>
+
+    /**
+     * 201 with the goal: it changes from [since] on, and a running current version ends that day.
+     * `409 goalDatesOverlap` when [since] is too early.
+     */
+    @FormUrlEncoded
+    @POST("/ocs/v2.php/apps/tickbuddy/api/goals/{id}/versions")
+    suspend fun addGoalVersion(
+        @Path("id") goalId: Long,
+        @Field("comparison") comparison: String,
+        @Field("value") value: String,
+        @Field("value2") value2: String?,
+        @Field("aggregate") aggregate: String?,
+        @Field("period[unit]") periodUnit: String,
+        @Field("period[count]") periodCount: Int,
+        @Field("options[]") options: List<Int>?,
+        @Field("since") since: String,
+        @Header("Idempotency-Key") idempotencyKey: String?,
+    ): OcsEnvelope<GoalDto>
+
+    /** Fixes a version in place with every field: its dates stay, its periods are evaluated again. */
+    @FormUrlEncoded
+    @PUT("/ocs/v2.php/apps/tickbuddy/api/goals/{id}/versions/{versionId}")
+    suspend fun fixGoalVersion(
+        @Path("id") goalId: Long,
+        @Path("versionId") versionId: Long,
+        @Field("comparison") comparison: String,
+        @Field("value") value: String,
+        @Field("value2") value2: String?,
+        @Field("aggregate") aggregate: String?,
+        @Field("period[unit]") periodUnit: String,
+        @Field("period[count]") periodCount: Int,
+        @Field("options[]") options: List<Int>?,
+    ): OcsEnvelope<GoalDto>
+
+    /** Ends the current version: [until] alone (YYYY-MM-DD), the first day it no longer applies. */
+    @FormUrlEncoded
+    @PUT("/ocs/v2.php/apps/tickbuddy/api/goals/{id}/versions/{versionId}")
+    suspend fun endGoalVersion(
+        @Path("id") goalId: Long,
+        @Path("versionId") versionId: Long,
+        @Field("until") until: String,
+    ): OcsEnvelope<GoalDto>
+
+    /** 204, also when already gone; deleting the only version deletes the goal. */
+    @DELETE("/ocs/v2.php/apps/tickbuddy/api/goals/{id}/versions/{versionId}")
+    suspend fun deleteGoalVersion(
+        @Path("id") goalId: Long,
+        @Path("versionId") versionId: Long,
+    ): Response<Unit>
+
+    /** 204, also when already gone. Every version and its results go; ticks and notes stay. */
+    @DELETE("/ocs/v2.php/apps/tickbuddy/api/goals/{id}")
+    suspend fun deleteGoal(@Path("id") goalId: Long): Response<Unit>
 }
