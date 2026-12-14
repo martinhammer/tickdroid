@@ -59,10 +59,33 @@ class GoalLabelsTest {
 
     @Test fun `About goals names the week start only when known`() {
         val with = aboutGoalsParagraphs("Monday")
-        assertEquals(listOf("Periods.", "What counts.", "Comparisons.", "Goal streak.", null), with.map { it.lead })
-        assertTrue(with[0].text.contains("account settings (currently Monday). A goal over"))
-        assertTrue(aboutGoalsParagraphs(null)[0].text.contains("account settings. A goal over"))
-        assertEquals(GOAL_RING_PARAGRAPH, with.last().text)
+        assertEquals(listOf("Periods.", "What counts.", "Comparisons.", "Goal streak."), with.map { it.lead })
+        assertEquals(
+            "A goal is evaluated per day, week or month, or per 2 or more of them, counted from its start date. " +
+                "Weeks start on the first day of the week in your Nextcloud settings (currently Monday). " +
+                "Changing the period resets the goal streak.",
+            with[0].text,
+        )
+        assertTrue(aboutGoalsParagraphs(null)[0].text.contains("in your Nextcloud settings. Changing the period"))
+        assertEquals(
+            "Yes/No: the days ticked. Counter: the values added up. Number: the values added up (“in total”) " +
+                "or averaged (“on average”). Choice: the days with one of the goal's options.",
+            with[1].text,
+        )
+        assertEquals("“At least”, “at most”, “exactly”, or “between”, which includes both numbers.", with[2].text)
+        assertEquals(
+            "The periods in a row in which the goal was met; a goal break counts the periods missed in a row.",
+            with[3].text,
+        )
+    }
+
+    @Test fun `the Goal screen's help sentence`() {
+        assertEquals(
+            "A goal is an ongoing target or expectation, with a period (day, week or month), a value and a " +
+                "comparison such as “at least” or “exactly”. On the Today screen, a ring around the track's " +
+                "badge shows the progress.",
+            GOAL_HELP,
+        )
     }
 
     @Test fun `the Fix line`() {

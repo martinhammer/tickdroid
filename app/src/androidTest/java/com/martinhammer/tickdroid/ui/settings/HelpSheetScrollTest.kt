@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.viewinterop.AndroidView
 import com.martinhammer.tickdroid.ui.common.ABOUT_GOALS
-import com.martinhammer.tickdroid.ui.common.GOAL_RING_PARAGRAPH
 import com.martinhammer.tickdroid.ui.common.HelpSheet
 import com.martinhammer.tickdroid.ui.common.aboutGoalsParagraphs
 import com.martinhammer.tickdroid.ui.theme.TickdroidTheme
@@ -29,8 +28,10 @@ class HelpSheetScrollTest {
         rule.setContent {
             // ModalBottomSheet opens its own window, whose density comes from the hosting view's
             // Context, not from LocalDensity: so the font scale goes in through a wrapped Context.
+            // 3x, beyond Android's 2x maximum: shortened (14 Dec), About goals fits a tall phone
+            // screen at 2x, and the test needs a sheet longer than the screen it runs on.
             AndroidView(factory = { context ->
-                val config = Configuration(context.resources.configuration).apply { fontScale = 2f }
+                val config = Configuration(context.resources.configuration).apply { fontScale = 3f }
                 val scaled = ContextThemeWrapper(context, 0).apply { applyOverrideConfiguration(config) }
                 ComposeView(scaled).apply {
                     setContent {
@@ -41,7 +42,7 @@ class HelpSheetScrollTest {
                 }
             })
         }
-        val last = rule.onNodeWithText(GOAL_RING_PARAGRAPH, substring = true)
+        val last = rule.onNodeWithText(aboutGoalsParagraphs("Monday").last().text, substring = true)
         // Proves the scale reached the sheet: the paragraph starts off screen.
         last.assertIsNotDisplayed()
         last.performScrollTo().assertIsDisplayed()

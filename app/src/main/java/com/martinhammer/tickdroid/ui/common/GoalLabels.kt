@@ -32,8 +32,8 @@ internal const val GOAL_LABEL = "Goal"
 internal const val NO_GOAL_YET = "No goal yet"
 internal const val NO_ACTIVE_GOAL = "No active goal"
 internal const val GOAL_HELP =
-    "A goal is an ongoing target or expectation. It has a period (day, week or month), a value, and a " +
-        "comparison such as \"at least\" or \"exactly\". The Today view gives hints on what's needed to meet it."
+    "A goal is an ongoing target or expectation, with a period (day, week or month), a value and a comparison " +
+        "such as “at least” or “exactly”. On the Today screen, a ring around the track's badge shows the progress."
 internal const val NO_GOAL_YET_EMPTY = "No goal yet. Tap + to add one."
 internal const val NO_ACTIVE_GOAL_EMPTY = "No active goal. Tap + to add one."
 internal const val EARLIER_GOALS = "Earlier goals"
@@ -68,7 +68,7 @@ internal const val NEEDED_TODAY = "Needed today"
 /** What the target icon reads as in TalkBack where it starts a sentence (decision 10j). */
 internal const val GOAL_ICON_TEXT = "Goal:"
 
-/** G11, the ring paragraph (row 11, revised 13 Dec): Today's help with `goals`, and the end of About goals. */
+/** G11, the ring paragraph (row 11, revised 13 Dec): Today's help with `goals`. */
 internal const val GOAL_RING_PARAGRAPH =
     "A goal adds a ring around the badge. It fills up and closes when the goal is met; a ring for an " +
         "“at most” goal starts full and empties. Tap the badge for details."
@@ -78,36 +78,30 @@ internal fun fixGoalOptionText(since: String): String =
     "For a mistake. Existing results are discarded and evaluated again with the new goal, from its start date ($since)."
 
 /**
- * About goals (figure I): the web's four "How goals work" paragraphs, lead-ins bold, then G11.
+ * About goals (figure I): four paragraphs, lead-ins bold, shortened from the web's (Martin, 14 Dec).
  * [weekday] is the server's week start by name ("(currently Monday)"), left out when unknown.
  */
 internal fun aboutGoalsParagraphs(weekday: String?): List<HelpParagraph> = listOf(
     HelpParagraph(
         lead = "Periods.",
-        text = "A goal is evaluated per day, per week or per month, or per 2 or more days, weeks or months. Days " +
-            "are counted in blocks from the goal's start date (\"per 3 days\" from Mon 7 Dec: 7 to 9 Dec, 10 to 12 " +
-            "Dec, …). Weeks start on the first day of the week set in your Nextcloud account settings" +
+        text = "A goal is evaluated per day, week or month, or per 2 or more of them, counted from its start date. " +
+            "Weeks start on the first day of the week in your Nextcloud settings" +
             (if (weekday != null) " (currently $weekday)" else "") +
-            ". A goal over several weeks or months evaluates them together, starting from the week or month it " +
-            "starts in. Changing a goal to another period resets its goal streak.",
+            ". Changing the period resets the goal streak.",
     ),
     HelpParagraph(
         lead = "What counts.",
-        text = "Yes/No: the days ticked. Counter: the values added up; a day without an entry counts as 0. Number: " +
-            "the values added up (\"in total\") or averaged (\"on average\"); days without an entry are left out, " +
-            "and a period with no entries isn't evaluated. Choice: the days on which one of the goal's options was " +
-            "chosen.",
+        text = "Yes/No: the days ticked. Counter: the values added up. Number: the values added up (“in total”) " +
+            "or averaged (“on average”). Choice: the days with one of the goal's options.",
     ),
     HelpParagraph(
         lead = "Comparisons.",
-        text = "\"At least\", \"at most\", \"exactly\", or \"between\", which includes both numbers.",
+        text = "“At least”, “at most”, “exactly”, or “between”, which includes both numbers.",
     ),
     HelpParagraph(
         lead = "Goal streak.",
-        text = "The periods in a row in which the goal was met; a goal break counts the periods missed in a row. " +
-            "A period without a result is skipped.",
+        text = "The periods in a row in which the goal was met; a goal break counts the periods missed in a row.",
     ),
-    HelpParagraph(GOAL_RING_PARAGRAPH),
 )
 
 /** A track's goal as the Goal row, Tracks settings and the Goal screen show it. */
