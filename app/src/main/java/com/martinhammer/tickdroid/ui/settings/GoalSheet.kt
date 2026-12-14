@@ -367,7 +367,7 @@ private fun SentenceCard(label: String?, text: String, container: androidx.compo
                 Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
             }
-            Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
     }
 }
