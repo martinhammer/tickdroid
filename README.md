@@ -22,7 +22,7 @@ Key features available now:
 * Goals with a progress ring round each track's badge on Today screen
 * Settings to control editable days, light / dark theme setting, journal screen layout, journal grid density
 * Landscape mode is handled gracefully
-* Three types of homescreen widgets
+* Three types of home screen widgets
 
 Many more features are planned for the future, check out the [product roadmap](https://tickbuddy.app/features/#roadmap). Get in touch if you have any requests or suggestions.
 
