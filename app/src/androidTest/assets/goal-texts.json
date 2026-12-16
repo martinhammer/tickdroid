@@ -1,5 +1,5 @@
 {
-	"about": "The English goal texts every Tickbuddy client must match: the sentence, progress, state, goal streak, Today's goal line (line) and the one-line summary (summary), for a track, a goal version and its goals entry in GET /api/stats, as the API sends them, on a given today. The web produces them (src/goals.ts) and src/goals.test.ts checks every case; a change to a goal text changes this file in the same commit. Numbers stay below 1000, so no case depends on grouping.",
+	"about": "The English goal texts every Tickbuddy client must match: the sentence, progress, state, goal streak, Today's goal line (line) and the one-line summary (summary), for a track, a goal version and its goals entry in GET /api/stats, as the API sends them, on a given today. Some cases also hold the Goal tab's open period (thisPeriod) and a version's dates (dates). A case's locale says how its dates are written; without one it is en-GB. The web produces them (src/goals.ts) and src/goals.test.ts checks every case; a change to a goal text changes this file in the same commit. Numbers stay below 1000, so no case depends on grouping.",
 	"cases": [
 		{
 			"name": "sentence: yes/no at least",
@@ -6488,6 +6488,258 @@
 				"streak": "1-period goal break",
 				"line": "At least 1 time within a month · Reached today, 371 days late · 1-period goal break",
 				"summary": "At least 1 time within a month · Reached today, 371 days late"
+			}
+		},
+		{
+			"name": "US dates: a range in one month",
+			"locale": "en-US",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "fixed",
+					"unit": "day",
+					"count": 3
+				},
+				"options": null,
+				"since": "2026-12-16",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-16",
+					"to": "2026-12-18"
+				},
+				"progress": 1,
+				"state": "onTrack",
+				"remaining": 2,
+				"daysLeft": 3,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 3 times per 3 days",
+				"thisPeriod": "This period: Wed Dec 16 to Fri Dec 18"
+			}
+		},
+		{
+			"name": "US dates: a range across months",
+			"locale": "en-US",
+			"today": "2026-11-30",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "fixed",
+					"unit": "day",
+					"count": 3
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-11-30",
+					"to": "2026-12-02"
+				},
+				"progress": 1,
+				"state": "onTrack",
+				"remaining": 2,
+				"daysLeft": 3,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 3 times per 3 days",
+				"thisPeriod": "This period: Mon Nov 30 to Wed Dec 2"
+			}
+		},
+		{
+			"name": "US dates: a range across years",
+			"locale": "en-US",
+			"today": "2026-12-30",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "fixed",
+					"unit": "day",
+					"count": 3
+				},
+				"options": null,
+				"since": "2026-12-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-30",
+					"to": "2027-01-01"
+				},
+				"progress": 1,
+				"state": "onTrack",
+				"remaining": 2,
+				"daysLeft": 3,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 3 times per 3 days",
+				"thisPeriod": "This period: Wed Dec 30, 2026 to Fri Jan 1, 2027"
+			}
+		},
+		{
+			"name": "US dates: a date with its weekday",
+			"locale": "en-US",
+			"today": "2026-12-28",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "week",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-12-28",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-28",
+					"to": "2027-01-03"
+				},
+				"progress": 1,
+				"state": "onTrack",
+				"remaining": 2,
+				"daysLeft": 7,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 3 times within a week",
+				"thisPeriod": "This period: from Mon Dec 28, 2026, expected by Sun Jan 3, 2027"
+			}
+		},
+		{
+			"name": "US dates: a date without a weekday",
+			"locale": "en-US",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "calendar",
+					"unit": "week",
+					"count": 1
+				},
+				"options": null,
+				"since": "2024-06-17",
+				"until": null
+			},
+			"stats": null,
+			"expect": {
+				"sentence": "At least 3 times per week",
+				"dates": "From Jun 17, 2024"
 			}
 		}
 	]

@@ -20,6 +20,8 @@ object FixtureGoalFormat : GoalFormat {
 
     override fun count(n: Long): String = String.format(Locale.UK, "%,d", n)
 
+    override val dayBeforeMonth = true
+
     override fun date(day: LocalDate, parts: DateParts): String = buildList {
         val weekday = longDays[day.dayOfWeek.value - 1]
         when (parts.weekday) {

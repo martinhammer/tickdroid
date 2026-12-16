@@ -38,8 +38,14 @@ interface GoalFormat {
     /** A whole number, grouped: "1,204". */
     fun count(n: Long): String
 
-    /** A date with the given [parts], as `Intl` writes it with its first comma removed (as the web's `format`). */
+    /**
+     * A date with the given [parts], as the language writes it, without the comma right after the
+     * weekday (as the web's `format`): "Wed 16 Dec 2026", "Wed Dec 16, 2026". Any other comma stays.
+     */
     fun date(day: LocalDate, parts: DateParts): String
+
+    /** Whether the language writes the day before the month: "16 Dec", not "Dec 16". */
+    val dayBeforeMonth: Boolean
 }
 
 /** Where the form's sentence has an empty value. */
@@ -75,12 +81,14 @@ class GoalText(private val format: GoalFormat) {
 
     /**
      * "Mon 7 to Wed 9 Dec", "Mon 30 Nov to Wed 2 Dec", "Wed 30 Dec 2026 to Fri 1 Jan 2027": a
-     * period's first and last day, the year only outside this one.
+     * period's first and last day, the year only outside this one. Within one month the first date
+     * leaves the month out only where the day comes first: "Mon Dec 7 to Wed Dec 9" in US English.
      */
     fun periodRangeText(from: LocalDate, to: LocalDate, today: LocalDate): String {
         val withYear = from.year != to.year || to.year != today.year
         val sameMonth = from.year == to.year && from.month == to.month
-        val start = DateParts(weekday = Width.Short, month = if (sameMonth) null else Width.Short, year = from.year != to.year)
+        val startMonth = if (sameMonth && format.dayBeforeMonth) null else Width.Short
+        val start = DateParts(weekday = Width.Short, month = startMonth, year = from.year != to.year)
         val end = DateParts(weekday = Width.Short, month = Width.Short, year = withYear)
         return "${format.date(from, start)} to ${format.date(to, end)}"
     }

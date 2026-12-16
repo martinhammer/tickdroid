@@ -3,6 +3,10 @@
 Open work for this project, including where it deviates from shared skills.
 Not loaded at session start. New items: one line each, with the date.
 
+## Next up
+
+- **System bar icons follow the phone's theme, not Tickdroid's** (found 16 Dec 2026; Martin: right after `feat/goals-until-met` is merged, on its own branch, e.g. `fix/system-bar-icons`). With the phone dark and Tickdroid's Theme set to Light, the status bar icons are white on a light background; the reverse should fail the same way (not tried). `MainActivity` and `WidgetConfigActivity` call `enableEdgeToEdge()` with no arguments, which reads the phone's setting, while `TickdroidTheme` gets the app's `darkTheme`. Fix: pass that `darkTheme` in through `SystemBarStyle.auto(…) { darkTheme }` for both bars, and call it again when it changes (as Now in Android's `MainActivity` does). `ValueEntryActivity` has the same call but sits over the home screen: look before changing it. Check both mismatched combinations, and switching the theme with the app open.
+
 ## Future considerations (not on the critical path)
 
 Items consciously deferred. Revisit when product priorities shift or when external factors (e.g. AndroidX replacement landing stable) force a decision.
@@ -12,7 +16,6 @@ Items consciously deferred. Revisit when product priorities shift or when extern
 - **Goals in the Journal** (D4): left out of this release; a per-day mark of met periods is the likely shape.
 - **Goal stats** (per-track stats, roadmap step 15): the goal tile and goal line, `longestStreak` (not read yet).
 - **`createTrack` sends no `Idempotency-Key`** (goals spec row 8): a lost answer to New track leaves the track created and a second press makes a duplicate. Goal creates send one, and Tickbuddy already honours the key on `POST /api/tracks` (`TrackController::create`, `tracks.create`), so New track only needs to send it (with `idempotencyKey`, as `GoalEditor` does).
-- **Goal dates in US English** read "Jun 17 2024": the web's goal wording drops the first comma of every date (`format` in Tickbuddy's `src/goals.ts`), which suits British English but not US. A change starts in Tickbuddy and its shared fixture; Tickdroid follows.
 - **Tap targets <48dp at high density.** `MinCellSize = 28dp` falls below Material's 48dp guideline at the High density setting. Mitigations: bump `MinCellSize`, or expand the click area beyond the visible cell via `Modifier.minimumInteractiveComponentSize` / a transparent padded hitbox. Acceptable for v1 as a power-user trade-off.
 - **Hardcoded strings everywhere.** No `strings.xml`, no localization. Single-locale (English) is fine for v1; revisit if localization becomes a goal.
 - **Trust-on-first-use certificate approval.** `<certificates src="user"/>` (see `.claude/rules/decisions.md`) grants trust app-wide over the *whole* user CA store — a CA installed years ago for mitmproxy or a corporate MDM can also intercept Tickdroid traffic. The stronger model, used by the Nextcloud Android client, is to show the certificate on handshake failure (subject, issuer, validity, SHA-256) and let the user approve *that* certificate into an app-local keystore. Needs a custom `X509TrustManager` wired into all three OkHttp clients (`NetworkModule`'s singleton plus `AuthProber`'s two, which it builds itself — so a seam is needed), a persistent keystore, approval UI, a retry-after-approval flow inside the suspend probe, and a settings screen to review/revoke. Nextcloud's own dialog has a crash history ([#10871](https://github.com/nextcloud/android/issues/10871), [#11677](https://github.com/nextcloud/android/issues/11677)) — the design is right, the implementation needs care. If it lands, `src="user"` can be dropped or kept as a fallback.
