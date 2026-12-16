@@ -234,9 +234,10 @@ interface TickbuddyApi {
     // Goals (capability `goals`, Tickbuddy 3.3.0). Form-encoded as the track calls, so the
     // server's form parsing is the one the web already proves. The goal fields: `comparison`,
     // `value`, `value2` only with `between`, `aggregate` only on a Number, `period[unit]` and
-    // `period[count]` (never `period[type]`: left out it means fixed for 2 or more days and
-    // calendar otherwise, and a fix keeps the version's own while it still fits), and `options[]`
-    // on a Choice, ascending. Values as `numberToWire` for a Number, whole numbers otherwise. Null
+    // `period[count]`, `period[type]` only with capability `goalsUntilMet` (then always: left out
+    // it means fixed for 2 or more days and calendar otherwise, and a fix keeps the version's own
+    // while it still fits, also `untilMet`), and `options[]` on a Choice, ascending. Values as
+    // `numberToWire` for a Number, whole numbers otherwise. Null
     // fields are left out. [idempotencyKey] (a quoted UUID) only with capability `idempotencyKey`.
 
     /** `GET /api/preferences`: only `firstDayOfWeek` is read (with `goals`). */
@@ -256,6 +257,7 @@ interface TickbuddyApi {
         @Field("value") value: String,
         @Field("value2") value2: String?,
         @Field("aggregate") aggregate: String?,
+        @Field("period[type]") periodType: String?,
         @Field("period[unit]") periodUnit: String,
         @Field("period[count]") periodCount: Int,
         @Field("options[]") options: List<Int>?,
@@ -275,6 +277,7 @@ interface TickbuddyApi {
         @Field("value") value: String,
         @Field("value2") value2: String?,
         @Field("aggregate") aggregate: String?,
+        @Field("period[type]") periodType: String?,
         @Field("period[unit]") periodUnit: String,
         @Field("period[count]") periodCount: Int,
         @Field("options[]") options: List<Int>?,
@@ -292,6 +295,7 @@ interface TickbuddyApi {
         @Field("value") value: String,
         @Field("value2") value2: String?,
         @Field("aggregate") aggregate: String?,
+        @Field("period[type]") periodType: String?,
         @Field("period[unit]") periodUnit: String,
         @Field("period[count]") periodCount: Int,
         @Field("options[]") options: List<Int>?,

@@ -8,15 +8,19 @@ import com.martinhammer.tickdroid.data.sync.GoalChange
 import com.martinhammer.tickdroid.data.sync.GoalEditor
 import com.martinhammer.tickdroid.data.sync.ServerFeatures
 import com.martinhammer.tickdroid.data.time.Clock
+import com.martinhammer.tickdroid.domain.Aggregate
 import com.martinhammer.tickdroid.domain.Comparison
+import com.martinhammer.tickdroid.domain.FixtureGoalFormat
 import com.martinhammer.tickdroid.domain.Goal
 import com.martinhammer.tickdroid.domain.GoalDraft
 import com.martinhammer.tickdroid.domain.GoalDraftField
 import com.martinhammer.tickdroid.domain.GoalFields
 import com.martinhammer.tickdroid.domain.GoalPeriod
 import com.martinhammer.tickdroid.domain.GoalStanding
+import com.martinhammer.tickdroid.domain.GoalText
 import com.martinhammer.tickdroid.domain.GoalVersion
 import com.martinhammer.tickdroid.domain.GoalVersionResult
+import com.martinhammer.tickdroid.domain.PeriodType
 import com.martinhammer.tickdroid.domain.PeriodUnit
 import com.martinhammer.tickdroid.domain.Track
 import com.martinhammer.tickdroid.domain.TrackType
@@ -57,18 +61,20 @@ class GoalViewModelTest {
     private val tracks = MutableStateFlow(listOf(track))
     private val goals = MutableStateFlow<Map<Long, Goal>>(emptyMap())
     private val standings = MutableStateFlow<Map<Long, GoalStanding>>(emptyMap())
+    private val results = MutableStateFlow(mapOf(60L to GoalVersionResult(7, 8)))
     private val online = MutableStateFlow(true)
     private val goalsFlag = MutableStateFlow(true)
     private val trackRepository = mockk<TrackRepository> { every { observeAllTracks() } returns tracks }
     private val goalRepository = mockk<GoalRepository> {
         every { observeGoals() } returns goals
         every { observeStandings() } returns standings
-        every { observeVersionResults(any()) } returns MutableStateFlow(mapOf(60L to GoalVersionResult(7, 8)))
+        every { observeVersionResults(any()) } returns results
     }
     private val networkMonitor = mockk<NetworkMonitor> { every { isOnline } returns online }
     private val serverFeatures = mockk<ServerFeatures> {
         every { firstDayOfWeek } returns MutableStateFlow(null)
         every { goals } returns goalsFlag
+        every { goalsUntilMet } returns MutableStateFlow(true)
     }
     private val editor = mockk<GoalEditor> { coEvery { weekStart() } returns 1 }
     private val clock = mockk<Clock> { every { today() } returns today }
@@ -197,6 +203,37 @@ class GoalViewModelTest {
         coVerify(exactly = 0) { editor.newFromToday(any(), any(), any(), any()) }
     }
 
+    @Test fun `an untilMet goal is fixed until the stats counted a period, then a new goal from today`() = runTest {
+        val ten = GoalPeriod(PeriodType.UntilMet, PeriodUnit.Day, 10)
+        val goal = Goal(7, 1, listOf(version().copy(period = ten)))
+        goals.value = mapOf(1L to goal)
+        coEvery { editor.fix(track, goal, goal.versions[0], any()) } returns GoalChange.Done
+        coEvery { editor.newFromToday(track, goal, any(), any()) } returns GoalChange.Done
+        val h = harness()
+        val off = GoalDraft(value = "5", unit = PeriodUnit.Day, count = "10")
+        h.vm.openChange(off)
+        h.vm.save(firstDay = 1)
+        // The setting turned off is a change, and says so.
+        coVerify { editor.fix(track, goal, goal.versions[0], match { it.period.type == PeriodType.Fixed }) }
+        h.vm.closeForm()
+
+        results.value = mapOf(70L to GoalVersionResult(0, 1))
+        h.vm.openChange(off)
+        h.vm.save(firstDay = 1)
+        coVerify { editor.newFromToday(track, goal, match { it.period.type == PeriodType.Fixed }, any()) }
+    }
+
+    @Test fun `an unchanged 1-day goal in total closes with no request`() = runTest {
+        val km = track.copy(type = TrackType.Number, decimalPlaces = 0, allowNegative = false)
+        tracks.value = listOf(km)
+        val stored = version(value = 10_000).copy(aggregate = Aggregate.Sum, period = GoalPeriod.of(PeriodUnit.Day, 1))
+        goals.value = mapOf(1L to Goal(7, 1, listOf(stored)))
+        val h = harness()
+        h.vm.openChange(GoalText(FixtureGoalFormat).draftFrom(stored.fields(km), km) { milli, _ -> (milli / 1000).toString() })
+        h.vm.save(firstDay = 1)
+        assertEquals(listOf<GoalEvent>(GoalEvent.FormDone), h.events)
+    }
+
     @Test fun `offline nothing is sent`() = runTest {
         val h = harness()
         h.vm.updateDraft(GoalDraft(value = "5"))
@@ -214,6 +251,13 @@ class GoalViewModelTest {
         assertEquals(GoalDraft(comparison = Comparison.Between, value = "2", value2 = "4", unit = PeriodUnit.Month, count = "2"), again?.draft)
         assertEquals(LocalDate.of(2026, 11, 1), again?.since)
         assertEquals(key, again?.key)
+    }
+
+    @Test fun `Next period starts and a day's own aggregate survive being recreated`() = runTest {
+        val h = harness()
+        val draft = GoalDraft(value = "2", oneDayAggregate = Aggregate.Sum, unit = PeriodUnit.Day, count = "10", untilMet = true)
+        h.vm.updateDraft(draft)
+        assertEquals(draft, harness(h.handle).vm.state.value.form?.draft)
     }
 
     // --- Confirms ---

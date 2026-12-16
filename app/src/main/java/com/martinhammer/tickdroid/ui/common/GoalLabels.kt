@@ -49,6 +49,13 @@ internal const val CURRENT_GOAL = "Current goal"
 internal const val ENTER_A_NUMBER = "Enter a number"
 internal const val FIX_THIS_GOAL = "Fix this goal"
 
+// G14
+internal const val NEXT_PERIOD_STARTS = "Next period starts"
+internal const val ON_A_FIXED_SCHEDULE = "On a fixed schedule"
+internal const val ON_A_FIXED_SCHEDULE_TEXT = "When the period ends"
+internal const val WHEN_THE_GOAL_IS_MET = "When the goal is met"
+internal const val WHEN_THE_GOAL_IS_MET_TEXT = "The day after the goal is met"
+
 // G7
 internal const val DELETE_GOAL_TITLE = "Delete goal?"
 internal const val END_INSTEAD_TEXT = "To keep its results, end it instead."
@@ -80,8 +87,9 @@ internal fun fixGoalOptionText(since: String): String =
 /**
  * About goals (figure I): four paragraphs, lead-ins bold, shortened from the web's (Martin, 14 Dec).
  * [weekday] is the server's week start by name ("(currently Monday)"), left out when unknown.
+ * When the next period starts (G16) only with [untilMet], the server's `goalsUntilMet`.
  */
-internal fun aboutGoalsParagraphs(weekday: String?): List<HelpParagraph> = listOf(
+internal fun aboutGoalsParagraphs(weekday: String?, untilMet: Boolean): List<HelpParagraph> = listOfNotNull(
     HelpParagraph(
         lead = "Periods.",
         text = "A goal is evaluated per day, week or month, or per 2 or more of them, counted from its start date. " +
@@ -89,6 +97,11 @@ internal fun aboutGoalsParagraphs(weekday: String?): List<HelpParagraph> = listO
             (if (weekday != null) " (currently $weekday)" else "") +
             ". Changing the period resets the goal streak.",
     ),
+    HelpParagraph(
+        lead = "When the next period starts.",
+        text = "Normally when the period ends. “At least” and “exactly” goals can instead start it the day after " +
+            "the goal is met. A period that runs late shows as overdue until the goal is met, and counts as missed.",
+    ).takeIf { untilMet },
     HelpParagraph(
         lead = "What counts.",
         text = "Yes/No: the days ticked. Counter: the values added up. Number: the values added up (“in total”) " +

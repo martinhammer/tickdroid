@@ -5074,6 +5074,1421 @@
 				"line": "At least 100 per 10 months · 5 of 100 these 10 months · 95 more by 30 Sept 2027",
 				"summary": "At least 100 per 10 months · 95 more by 30 Sept 2027"
 			}
+		},
+		{
+			"name": "sentence: until met, 10 days",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "exactly",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 10
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": null,
+			"expect": {
+				"sentence": "Exactly 3 times within 10 days"
+			}
+		},
+		{
+			"name": "sentence: until met, a week",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 1,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "week",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": null,
+			"expect": {
+				"sentence": "At least 1 time within a week"
+			}
+		},
+		{
+			"name": "sentence: until met, a day",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 1,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": null,
+			"expect": {
+				"sentence": "At least 1 time within a day"
+			}
+		},
+		{
+			"name": "sentence: until met, 2 weeks",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "week",
+					"count": 2
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": null,
+			"expect": {
+				"sentence": "At least 3 times within 2 weeks"
+			}
+		},
+		{
+			"name": "sentence: until met, 3 months",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 5,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "month",
+					"count": 3
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": null,
+			"expect": {
+				"sentence": "At least 5 times within 3 months"
+			}
+		},
+		{
+			"name": "sentence: until met, counter",
+			"today": "2026-12-16",
+			"track": {
+				"type": "counter",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 15,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 3
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": null,
+			"expect": {
+				"sentence": "At least 15 within 3 days"
+			}
+		},
+		{
+			"name": "sentence: until met, number never says in total",
+			"today": "2026-12-16",
+			"track": {
+				"type": "number",
+				"unit": "km",
+				"decimalPlaces": 0,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 20,
+				"value2": null,
+				"aggregate": "sum",
+				"period": {
+					"type": "untilMet",
+					"unit": "week",
+					"count": 2
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": null,
+			"expect": {
+				"sentence": "At least 20 km within 2 weeks"
+			}
+		},
+		{
+			"name": "sentence: until met, number within a month",
+			"today": "2026-12-16",
+			"track": {
+				"type": "number",
+				"unit": "€",
+				"decimalPlaces": 1,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 10,
+				"value2": null,
+				"aggregate": "sum",
+				"period": {
+					"type": "untilMet",
+					"unit": "month",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": null,
+			"expect": {
+				"sentence": "At least 10.0 € within a month"
+			}
+		},
+		{
+			"name": "sentence: until met, number within a day",
+			"today": "2026-12-16",
+			"track": {
+				"type": "number",
+				"unit": "km",
+				"decimalPlaces": 0,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 10,
+				"value2": null,
+				"aggregate": "sum",
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": null,
+			"expect": {
+				"sentence": "At least 10 km within a day"
+			}
+		},
+		{
+			"name": "sentence: until met, choice",
+			"today": "2026-12-16",
+			"track": {
+				"type": "choice",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": [
+					{
+						"value": 1,
+						"label": "Awful"
+					},
+					{
+						"value": 2,
+						"label": "Bad"
+					},
+					{
+						"value": 3,
+						"label": "OK"
+					},
+					{
+						"value": 4,
+						"label": "Good"
+					},
+					{
+						"value": 5,
+						"label": "Great"
+					}
+				]
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 2,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "week",
+					"count": 1
+				},
+				"options": [
+					4,
+					5
+				],
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": null,
+			"expect": {
+				"sentence": "At least 2 times \"Good\" or \"Great\" within a week"
+			}
+		},
+		{
+			"name": "sentence: number per day, in total",
+			"today": "2026-12-16",
+			"track": {
+				"type": "number",
+				"unit": "km",
+				"decimalPlaces": 0,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 10,
+				"value2": null,
+				"aggregate": "sum",
+				"period": {
+					"type": "calendar",
+					"unit": "day",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": null,
+			"expect": {
+				"sentence": "At least 10 km in total per day"
+			}
+		},
+		{
+			"name": "until met: on track",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "exactly",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 10
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-08",
+					"to": "2026-12-17"
+				},
+				"progress": 1,
+				"state": "onTrack",
+				"remaining": 2,
+				"daysLeft": 2,
+				"neededAtDayStart": false,
+				"current": {
+					"isStreak": true,
+					"length": 4,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "Exactly 3 times within 10 days",
+				"progress": "1 of 3 this period",
+				"state": "2 more by tomorrow",
+				"streak": "4-period goal streak",
+				"line": "Exactly 3 times within 10 days · 1 of 3 this period · 2 more by tomorrow · 4-period goal streak",
+				"summary": "Exactly 3 times within 10 days · 2 more by tomorrow"
+			}
+		},
+		{
+			"name": "until met: on track, a weekday",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "exactly",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 10
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-11",
+					"to": "2026-12-20"
+				},
+				"progress": 1,
+				"state": "onTrack",
+				"remaining": 2,
+				"daysLeft": 5,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "Exactly 3 times within 10 days",
+				"progress": "1 of 3 this period",
+				"state": "2 more by Sunday",
+				"streak": "",
+				"line": "Exactly 3 times within 10 days · 1 of 3 this period · 2 more by Sunday",
+				"summary": "Exactly 3 times within 10 days · 2 more by Sunday"
+			}
+		},
+		{
+			"name": "until met: a number on track",
+			"today": "2026-12-16",
+			"track": {
+				"type": "number",
+				"unit": "km",
+				"decimalPlaces": 1,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 20,
+				"value2": null,
+				"aggregate": "sum",
+				"period": {
+					"type": "untilMet",
+					"unit": "week",
+					"count": 2
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-12",
+					"to": "2026-12-25"
+				},
+				"progress": 18.5,
+				"state": "onTrack",
+				"remaining": 1.5,
+				"daysLeft": 10,
+				"neededAtDayStart": false,
+				"current": null,
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 20.0 km within 2 weeks",
+				"progress": "18.5 of 20.0 km this period",
+				"state": "1.5 km more by 25 Dec",
+				"streak": "",
+				"line": "At least 20.0 km within 2 weeks · 18.5 of 20.0 km this period · 1.5 km more by 25 Dec",
+				"summary": "At least 20.0 km within 2 weeks · 1.5 km more by 25 Dec"
+			}
+		},
+		{
+			"name": "until met: needed today",
+			"today": "2026-12-16",
+			"track": {
+				"type": "number",
+				"unit": "km",
+				"decimalPlaces": 1,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 20,
+				"value2": null,
+				"aggregate": "sum",
+				"period": {
+					"type": "untilMet",
+					"unit": "week",
+					"count": 2
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-03",
+					"to": "2026-12-16"
+				},
+				"progress": 18.5,
+				"state": "neededToday",
+				"remaining": 1.5,
+				"daysLeft": 1,
+				"neededAtDayStart": true,
+				"current": {
+					"isStreak": true,
+					"length": 2,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 20.0 km within 2 weeks",
+				"progress": "18.5 of 20.0 km this period",
+				"state": "Needed today",
+				"streak": "2-period goal streak",
+				"line": "At least 20.0 km within 2 weeks · 18.5 of 20.0 km this period · Needed today · 2-period goal streak",
+				"summary": "At least 20.0 km within 2 weeks · Needed today"
+			}
+		},
+		{
+			"name": "until met: can't be met on time",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "exactly",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 10
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-08",
+					"to": "2026-12-17"
+				},
+				"progress": 0,
+				"state": "cantBeMet",
+				"remaining": 3,
+				"daysLeft": 2,
+				"neededAtDayStart": false,
+				"current": {
+					"isStreak": false,
+					"length": 1,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "Exactly 3 times within 10 days",
+				"progress": "0 of 3 this period",
+				"state": "Can't be met on time",
+				"streak": "1-period goal break",
+				"line": "Exactly 3 times within 10 days · 0 of 3 this period · Can't be met on time · 1-period goal break",
+				"summary": "Exactly 3 times within 10 days · Can't be met on time"
+			}
+		},
+		{
+			"name": "until met: a number that can't be met on time",
+			"today": "2026-12-16",
+			"track": {
+				"type": "number",
+				"unit": "km",
+				"decimalPlaces": 1,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 20,
+				"value2": null,
+				"aggregate": "sum",
+				"period": {
+					"type": "untilMet",
+					"unit": "week",
+					"count": 2
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-03",
+					"to": "2026-12-16"
+				},
+				"progress": 19.5,
+				"state": "cantBeMet",
+				"remaining": 0.5,
+				"daysLeft": 0,
+				"neededAtDayStart": false,
+				"current": {
+					"isStreak": false,
+					"length": 1,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 20.0 km within 2 weeks",
+				"progress": "19.5 of 20.0 km this period",
+				"state": "Can't be met on time",
+				"streak": "1-period goal break",
+				"line": "At least 20.0 km within 2 weeks · 19.5 of 20.0 km this period · Can't be met on time · 1-period goal break",
+				"summary": "At least 20.0 km within 2 weeks · Can't be met on time"
+			}
+		},
+		{
+			"name": "until met: 3 days overdue",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 1,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 10
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-04",
+					"to": "2026-12-13"
+				},
+				"progress": 0,
+				"state": "overdue",
+				"remaining": 1,
+				"daysLeft": 0,
+				"neededAtDayStart": true,
+				"current": {
+					"isStreak": false,
+					"length": 1,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 1 time within 10 days",
+				"progress": "0 of 1 this period",
+				"state": "3 days overdue",
+				"streak": "1-period goal break",
+				"line": "At least 1 time within 10 days · 0 of 1 this period · 3 days overdue · 1-period goal break",
+				"summary": "At least 1 time within 10 days · 3 days overdue"
+			}
+		},
+		{
+			"name": "until met: 1 day overdue",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "exactly",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 10
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-06",
+					"to": "2026-12-15"
+				},
+				"progress": 2,
+				"state": "overdue",
+				"remaining": 1,
+				"daysLeft": 0,
+				"neededAtDayStart": true,
+				"current": {
+					"isStreak": false,
+					"length": 2,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "Exactly 3 times within 10 days",
+				"progress": "2 of 3 this period",
+				"state": "1 day overdue",
+				"streak": "2-period goal break",
+				"line": "Exactly 3 times within 10 days · 2 of 3 this period · 1 day overdue · 2-period goal break",
+				"summary": "Exactly 3 times within 10 days · 1 day overdue"
+			}
+		},
+		{
+			"name": "until met: met today",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 1,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "week",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-12",
+					"to": "2026-12-18"
+				},
+				"progress": 1,
+				"state": "met",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": false,
+				"current": {
+					"isStreak": true,
+					"length": 6,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 1 time within a week",
+				"progress": "",
+				"state": "Met today",
+				"streak": "6-period goal streak",
+				"line": "At least 1 time within a week · Met today · 6-period goal streak",
+				"summary": "At least 1 time within a week · Met today"
+			}
+		},
+		{
+			"name": "until met: a counter on target",
+			"today": "2026-12-16",
+			"track": {
+				"type": "counter",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "exactly",
+				"value": 8,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 3
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-15",
+					"to": "2026-12-17"
+				},
+				"progress": 8,
+				"state": "atLimit",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": false,
+				"current": {
+					"isStreak": true,
+					"length": 1,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "Exactly 8 within 3 days",
+				"progress": "8 of 8 this period",
+				"state": "Reached today, on target",
+				"streak": "1-period goal streak",
+				"line": "Exactly 8 within 3 days · 8 of 8 this period · Reached today, on target · 1-period goal streak",
+				"summary": "Exactly 8 within 3 days · Reached today, on target"
+			}
+		},
+		{
+			"name": "until met: over the limit",
+			"today": "2026-12-16",
+			"track": {
+				"type": "counter",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "exactly",
+				"value": 8,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 3
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-15",
+					"to": "2026-12-17"
+				},
+				"progress": 9,
+				"state": "overLimit",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": false,
+				"current": {
+					"isStreak": false,
+					"length": 1,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "Exactly 8 within 3 days",
+				"progress": "9 of 8 this period",
+				"state": "Reached today, 1 over the limit",
+				"streak": "1-period goal break",
+				"line": "Exactly 8 within 3 days · 9 of 8 this period · Reached today, 1 over the limit · 1-period goal break",
+				"summary": "Exactly 8 within 3 days · Reached today, 1 over the limit"
+			}
+		},
+		{
+			"name": "until met: a number over the limit",
+			"today": "2026-12-16",
+			"track": {
+				"type": "number",
+				"unit": "km",
+				"decimalPlaces": 1,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "exactly",
+				"value": 20,
+				"value2": null,
+				"aggregate": "sum",
+				"period": {
+					"type": "untilMet",
+					"unit": "week",
+					"count": 2
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-12",
+					"to": "2026-12-25"
+				},
+				"progress": 20.5,
+				"state": "overLimit",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": false,
+				"current": {
+					"isStreak": false,
+					"length": 1,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "Exactly 20.0 km within 2 weeks",
+				"progress": "20.5 of 20.0 km this period",
+				"state": "Reached today, 0.5 km over the limit",
+				"streak": "1-period goal break",
+				"line": "Exactly 20.0 km within 2 weeks · 20.5 of 20.0 km this period · Reached today, 0.5 km over the limit · 1-period goal break",
+				"summary": "Exactly 20.0 km within 2 weeks · Reached today, 0.5 km over the limit"
+			}
+		},
+		{
+			"name": "until met: reached late",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "exactly",
+				"value": 3,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 10
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-05",
+					"to": "2026-12-14"
+				},
+				"progress": 3,
+				"state": "reachedLate",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": true,
+				"current": {
+					"isStreak": false,
+					"length": 1,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "Exactly 3 times within 10 days",
+				"progress": "",
+				"state": "Reached today, 2 days late",
+				"streak": "1-period goal break",
+				"line": "Exactly 3 times within 10 days · Reached today, 2 days late · 1-period goal break",
+				"summary": "Exactly 3 times within 10 days · Reached today, 2 days late"
+			}
+		},
+		{
+			"name": "until met: reached 1 day late",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 1,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 10
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-06",
+					"to": "2026-12-15"
+				},
+				"progress": 1,
+				"state": "reachedLate",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": true,
+				"current": {
+					"isStreak": false,
+					"length": 1,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 1 time within 10 days",
+				"progress": "",
+				"state": "Reached today, 1 day late",
+				"streak": "1-period goal break",
+				"line": "At least 1 time within 10 days · Reached today, 1 day late · 1-period goal break",
+				"summary": "At least 1 time within 10 days · Reached today, 1 day late"
+			}
+		},
+		{
+			"name": "until met: at least, reached late with more than its value",
+			"today": "2026-12-16",
+			"track": {
+				"type": "counter",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 8,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 3
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-12",
+					"to": "2026-12-14"
+				},
+				"progress": 12,
+				"state": "reachedLate",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": true,
+				"current": {
+					"isStreak": false,
+					"length": 1,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 8 within 3 days",
+				"progress": "",
+				"state": "Reached today, 2 days late",
+				"streak": "1-period goal break",
+				"line": "At least 8 within 3 days · Reached today, 2 days late · 1-period goal break",
+				"summary": "At least 8 within 3 days · Reached today, 2 days late"
+			}
+		},
+		{
+			"name": "until met: reached late and over the limit",
+			"today": "2026-12-16",
+			"track": {
+				"type": "counter",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "exactly",
+				"value": 8,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "day",
+					"count": 3
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2026-12-12",
+					"to": "2026-12-14"
+				},
+				"progress": 9,
+				"state": "reachedLate",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": true,
+				"current": {
+					"isStreak": false,
+					"length": 1,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "Exactly 8 within 3 days",
+				"progress": "",
+				"state": "Reached today, 2 days late, 1 over the limit",
+				"streak": "1-period goal break",
+				"line": "Exactly 8 within 3 days · Reached today, 2 days late, 1 over the limit · 1-period goal break",
+				"summary": "Exactly 8 within 3 days · Reached today, 2 days late, 1 over the limit"
+			}
+		},
+		{
+			"name": "until met: late is always in days",
+			"today": "2026-12-16",
+			"track": {
+				"type": "boolean",
+				"unit": null,
+				"decimalPlaces": null,
+				"options": null
+			},
+			"version": {
+				"id": 41,
+				"goalId": 12,
+				"comparison": "atLeast",
+				"value": 1,
+				"value2": null,
+				"aggregate": null,
+				"period": {
+					"type": "untilMet",
+					"unit": "month",
+					"count": 1
+				},
+				"options": null,
+				"since": "2026-11-30",
+				"until": null
+			},
+			"stats": {
+				"goalId": 12,
+				"versionId": 41,
+				"period": {
+					"from": "2025-11-11",
+					"to": "2025-12-10"
+				},
+				"progress": 1,
+				"state": "reachedLate",
+				"remaining": null,
+				"daysLeft": 0,
+				"neededAtDayStart": true,
+				"current": {
+					"isStreak": false,
+					"length": 1,
+					"from": "2026-11-30",
+					"to": "2026-12-10"
+				},
+				"longestStreak": null,
+				"periodsMet": 0,
+				"periodsEvaluated": 0,
+				"versions": [
+					{
+						"id": 41,
+						"periodsMet": 0,
+						"periodsEvaluated": 0
+					}
+				]
+			},
+			"expect": {
+				"sentence": "At least 1 time within a month",
+				"progress": "",
+				"state": "Reached today, 371 days late",
+				"streak": "1-period goal break",
+				"line": "At least 1 time within a month · Reached today, 371 days late · 1-period goal break",
+				"summary": "At least 1 time within a month · Reached today, 371 days late"
+			}
 		}
 	]
 }

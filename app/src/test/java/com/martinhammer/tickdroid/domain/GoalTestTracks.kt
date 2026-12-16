@@ -16,6 +16,7 @@ internal val moodTrack = yesNoTrack.copy(
 
 internal val WEEK = GoalPeriod.of(PeriodUnit.Week, 1)
 internal fun period(unit: PeriodUnit, count: Int) = GoalPeriod.of(unit, count)
+internal fun untilMet(unit: PeriodUnit, count: Int) = GoalPeriod(PeriodType.UntilMet, unit, count)
 internal fun d(text: String): LocalDate = LocalDate.parse(text)
 
 internal fun goal(

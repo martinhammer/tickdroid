@@ -287,16 +287,21 @@ private fun <T> SegmentedSetting(title: String, options: List<Pair<T, String>>, 
  * the label measures itself narrower by the mark and its gap. Covered by SegmentLabelTest.
  */
 @Composable
-internal fun SegmentLabel(text: String, besideCheckMark: Boolean) {
+internal fun SegmentLabel(text: String, besideCheckMark: Boolean, wrap: Boolean = false) {
     val room = if (besideCheckMark) SegmentedButtonDefaults.IconSize + CheckMarkGap else 0.dp
     Text(
         text = text,
-        maxLines = 1,
+        maxLines = if (wrap) Int.MAX_VALUE else 1,
         overflow = TextOverflow.Ellipsis,
-        autoSize = TextAutoSize.StepBased(
-            minFontSize = SegmentLabelMinFontSize,
-            maxFontSize = LocalTextStyle.current.fontSize,
-        ),
+        textAlign = TextAlign.Center,
+        autoSize = if (wrap) {
+            null
+        } else {
+            TextAutoSize.StepBased(
+                minFontSize = SegmentLabelMinFontSize,
+                maxFontSize = LocalTextStyle.current.fontSize,
+            )
+        },
         // A layout modifier, not BoxWithConstraints: the row asks its segments for intrinsic
         // sizes, which a SubcomposeLayout refuses (a crash on opening setup).
         modifier = Modifier.layout { measurable, constraints ->

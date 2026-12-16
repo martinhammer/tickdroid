@@ -58,7 +58,7 @@ class GoalLabelsTest {
     }
 
     @Test fun `About goals names the week start only when known`() {
-        val with = aboutGoalsParagraphs("Monday")
+        val with = aboutGoalsParagraphs("Monday", untilMet = false)
         assertEquals(listOf("Periods.", "What counts.", "Comparisons.", "Goal streak."), with.map { it.lead })
         assertEquals(
             "A goal is evaluated per day, week or month, or per 2 or more of them, counted from its start date. " +
@@ -66,7 +66,7 @@ class GoalLabelsTest {
                 "Changing the period resets the goal streak.",
             with[0].text,
         )
-        assertTrue(aboutGoalsParagraphs(null)[0].text.contains("in your Nextcloud settings. Changing the period"))
+        assertTrue(aboutGoalsParagraphs(null, untilMet = false)[0].text.contains("in your Nextcloud settings. Changing the period"))
         assertEquals(
             "Yes/No: the days ticked. Counter: the values added up. Number: the values added up (“in total”) " +
                 "or averaged (“on average”). Choice: the days with one of the goal's options.",
@@ -76,6 +76,19 @@ class GoalLabelsTest {
         assertEquals(
             "The periods in a row in which the goal was met; a goal break counts the periods missed in a row.",
             with[3].text,
+        )
+    }
+
+    @Test fun `About goals says when the next period starts, only with goalsUntilMet`() {
+        val paragraphs = aboutGoalsParagraphs("Monday", untilMet = true)
+        assertEquals(
+            listOf("Periods.", "When the next period starts.", "What counts.", "Comparisons.", "Goal streak."),
+            paragraphs.map { it.lead },
+        )
+        assertEquals(
+            "Normally when the period ends. “At least” and “exactly” goals can instead start it the day after the goal " +
+                "is met. A period that runs late shows as overdue until the goal is met, and counts as missed.",
+            paragraphs[1].text,
         )
     }
 

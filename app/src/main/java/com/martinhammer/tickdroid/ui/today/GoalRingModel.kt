@@ -45,6 +45,13 @@ data class GoalRingModel(
     val total: Long?,
     /** The goal can only be met with today's entry, as of today's stats (row 4), and today has none yet. */
     val neededToday: Boolean,
+    /**
+     * An untilMet goal past its expected last day, its total still below the goal (T2): whatever
+     * day the stats were read on, as it stays overdue until it is reached.
+     */
+    val overdue: Boolean,
+    /** The state's words no longer hold today ([stateIsStale]). */
+    val staleState: Boolean,
     /** The part of the period before the phone's days (the paler arc); 0 when none. */
     val earlier: Long,
     /** Each of the phone's days' own contribution inside the period, oldest first (proportional ring). */
@@ -56,18 +63,24 @@ data class GoalRingModel(
      */
     val differsFromServer: Boolean get() = total != standing.progress
 
+    /** The words leave the state out: the phone's total differs (row 5), or the state is out of date. */
+    val leavesOutState: Boolean get() = differsFromServer || staleState
+
     /**
      * The standing the words are built from: the server's as it is, or, while the phone's total
      * differs, with [total] as its progress and no state (row 5). The state must go too: the web's
      * words leave the progress out once the state is "met", which an offline untick makes untrue.
      */
-    val shownStanding: GoalStanding get() = if (differsFromServer) standing.copy(progress = total, state = null) else standing
+    val shownStanding: GoalStanding get() = if (leavesOutState) standing.copy(progress = total, state = null) else standing
 }
 
 /**
  * The ring for [track] on Today, or null when the row shows none: no current version, a goal
  * Tickdroid can't read (row 7), no standing for the current version, or a stored period that has
- * ended (D5). [ticks] holds the phone's rows from today − 30 to today (deleted rows left out).
+ * ended (D5). An untilMet goal's ring isn't left out by date (T1): its period's `to` is only when
+ * it is expected to be met, so the ring stays, full once reached, until the next stats read brings
+ * the next period; the phone works out no closing day. [ticks] holds the phone's rows from
+ * today − 30 to today (deleted rows left out).
  * Always the real [today]'s period, whatever day the page shows.
  */
 fun goalRingModel(
@@ -81,13 +94,16 @@ fun goalRingModel(
     val fields = version.fields(track) ?: return null
     if (standing == null || standing.versionId != version.serverId) return null
     val period = standing.period ?: return null
-    if (today.isAfter(period.to)) return null
+    val untilMet = fields.period.isUntilMet
+    if (today.isAfter(period.to) && !untilMet) return null
 
     val windowFrom = standing.windowFrom
     val inWindow = if (windowFrom == null) {
         emptyList()
     } else {
-        ticks.values.filter { it.trackLocalId == track.localId && !it.date.isBefore(windowFrom) && !it.date.isAfter(today) && !it.date.isAfter(period.to) }
+        // An untilMet period runs on past its expected last day
+        val last = if (untilMet) today else minOf(today, period.to)
+        ticks.values.filter { it.trackLocalId == track.localId && !it.date.isBefore(windowFrom) && !it.date.isAfter(last) }
     }
     val total: Long? = when {
         windowFrom == null -> standing.progress
@@ -128,10 +144,25 @@ fun goalRingModel(
         lap = lap,
         total = total,
         neededToday = standing.state == GoalState.NeededToday && standing.asOf == today && !hasToday,
+        overdue = standing.state == GoalState.Overdue && today.isAfter(period.to) && shown < fields.value,
+        staleState = untilMet && stateIsStale(standing, period.to, today),
         earlier = earlier,
         days = days,
     )
 }
+
+/**
+ * Whether an untilMet goal's state, read on an earlier day, no longer holds [today], as its ring
+ * outlives both its closing day and its expected last day (T1): "Met today" and "Reached today …"
+ * were said of that day, "Needed today" too, and "2 more by Sunday" is wrong past [expectedLast].
+ * "Can't be met on time" and the days overdue stay true.
+ */
+private fun stateIsStale(standing: GoalStanding, expectedLast: LocalDate, today: LocalDate): Boolean =
+    standing.asOf != today && when (standing.state) {
+        GoalState.Met, GoalState.AtLimit, GoalState.OverLimit, GoalState.ReachedLate, GoalState.NeededToday -> true
+        GoalState.OnTrack -> today.isAfter(expectedLast)
+        else -> false
+    }
 
 /** Whether [track]'s goal is one this Tickdroid can't read (row 7: TalkBack says so, no ring). */
 fun goalNeedsUpdate(track: Track, goal: Goal?, today: LocalDate): Boolean {

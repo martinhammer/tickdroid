@@ -42,7 +42,7 @@ Each is explained in the rule named; read it before changing what it covers.
   are whole thousandths, and all decimal maths is in `domain/NumberValue.kt`
   (`decisions.md`, `values.md`).
 - **Streaks come from the server** (`stats`); there is no phone-side streak rule.
-- **Goal progress, states and goal streaks come from the server; the phone only adds its own entries to the server's total (`base`) and words the rest** (`goals.md`). A goal the phone can't read is read-only, never written.
+- **Goal progress, states and goal streaks come from the server; the phone only adds its own entries to the server's total (`base`) and words the rest** (`goals.md`). The ring of a goal that waits until it's met (`untilMet`) stays until the next stats read; the phone works out no closing day. A goal the phone can't read is read-only, never written.
 - **Server capability flags gate every optional feature** (`ServerFeatures`); an
   older Tickbuddy must keep working (`sync.md`).
 - **Sync rules marked "do not regress"** (re-read then settle, coroutine scoping,

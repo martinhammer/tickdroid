@@ -36,13 +36,13 @@ class HelpSheetScrollTest {
                 ComposeView(scaled).apply {
                     setContent {
                         TickdroidTheme {
-                            HelpSheet(title = ABOUT_GOALS, paragraphs = aboutGoalsParagraphs("Monday"), onDismiss = {})
+                            HelpSheet(title = ABOUT_GOALS, paragraphs = aboutGoalsParagraphs("Monday", untilMet = true), onDismiss = {})
                         }
                     }
                 }
             })
         }
-        val last = rule.onNodeWithText(aboutGoalsParagraphs("Monday").last().text, substring = true)
+        val last = rule.onNodeWithText(aboutGoalsParagraphs("Monday", untilMet = true).last().text, substring = true)
         // Proves the scale reached the sheet: the paragraph starts off screen.
         last.assertIsNotDisplayed()
         last.performScrollTo().assertIsDisplayed()

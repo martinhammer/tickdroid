@@ -24,6 +24,7 @@ import com.martinhammer.tickdroid.domain.GoalStanding
 import com.martinhammer.tickdroid.domain.GoalState
 import com.martinhammer.tickdroid.domain.GoalVersion
 import com.martinhammer.tickdroid.domain.PeriodRange
+import com.martinhammer.tickdroid.domain.PeriodType
 import com.martinhammer.tickdroid.domain.PeriodUnit
 import com.martinhammer.tickdroid.domain.Tick
 import com.martinhammer.tickdroid.domain.Track
@@ -160,6 +161,23 @@ class TodayGoalUiTest {
     @Test fun neededToday_followsTheRealToday_onAnEarlierPageToo() {
         rows(ring(standing(progress = 3, state = GoalState.NeededToday, base = 3)), day = today.minusDays(2))
         rule.onNodeWithText("Needed today").assertExists()
+    }
+
+    @Test fun overdue_takesTheNeededLinesPlace_readByTalkBack() {
+        val version = version.copy(comparison = Comparison.AtLeast, value = 1, period = GoalPeriod(PeriodType.UntilMet, PeriodUnit.Day, 10))
+        val standing = standing(progress = 0, state = GoalState.Overdue, base = 0).copy(
+            period = PeriodRange(today.minusDays(12), today.minusDays(3)), windowFrom = today.minusDays(12), run = null,
+        )
+        rows(goalRingModel(track, goal.copy(versions = listOf(version)), standing, emptyMap(), today), note = "decaf after 2")
+        rule.onNodeWithText("3 days overdue").assertExists()
+        rule.onNodeWithText("Needed today").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Cups of coffee. Goal: at least 1 within 10 days, 3 days overdue").assertHasClickAction()
+        val line2 = rule.onNode(hasTestTag("todayLine2") and hasAnyAncestor(hasTestTag("todayRow-1")), useUnmergedTree = true)
+            .getBoundsInRoot()
+        val overdue = rule.onNodeWithTag("todayNeeded", useUnmergedTree = true).getBoundsInRoot()
+        val note = rule.onNodeWithTag("todayNoteLine", useUnmergedTree = true).getBoundsInRoot()
+        assertEquals(4f, (overdue.top - line2.bottom).value, 0.6f)
+        assertEquals(8f, (note.top - overdue.bottom).value, 0.6f)
     }
 
     @Test fun aGoalItCantRead_noRing_theNameSaysSo() {

@@ -109,10 +109,106 @@ class GoalDraftTest {
         assertEquals(PeriodRange(d("2026-10-24"), d("2026-10-26")), periodOf(d("2026-10-26"), threeDays, d("2026-10-24"), MONDAY))
         assertEquals(PeriodRange(d("2026-12-30"), d("2027-01-05")), periodOf(d("2027-01-01"), period(PeriodUnit.Day, 7), d("2026-12-30"), MONDAY))
 
-        assertFalse(hasFinishedPeriod(WEEK, d("2026-11-30"), d("2026-12-03"), MONDAY))
-        assertTrue(hasFinishedPeriod(WEEK, d("2026-11-29"), d("2026-12-03"), MONDAY))
-        assertFalse(hasFinishedPeriod(period(PeriodUnit.Day, 1), d("2026-12-03"), d("2026-12-03"), MONDAY))
-        assertFalse(hasFinishedPeriod(threeDays, d("2026-12-01"), d("2026-12-03"), MONDAY))
-        assertTrue(hasFinishedPeriod(threeDays, d("2026-12-01"), d("2026-12-04"), MONDAY))
+        assertFalse(hasFinishedPeriod(WEEK, d("2026-11-30"), d("2026-12-03"), MONDAY, null))
+        assertTrue(hasFinishedPeriod(WEEK, d("2026-11-29"), d("2026-12-03"), MONDAY, null))
+        assertFalse(hasFinishedPeriod(period(PeriodUnit.Day, 1), d("2026-12-03"), d("2026-12-03"), MONDAY, null))
+        assertFalse(hasFinishedPeriod(threeDays, d("2026-12-01"), d("2026-12-03"), MONDAY, null))
+        assertTrue(hasFinishedPeriod(threeDays, d("2026-12-01"), d("2026-12-04"), MONDAY, null))
+    }
+
+    // --- Next period starts ---
+
+    private val waiting = GoalDraft(value = "3", unit = PeriodUnit.Day, count = "10", untilMet = true)
+    private val ten = untilMet(PeriodUnit.Day, 10)
+
+    private fun draftOf(fields: GoalFields, track: Track) =
+        GoalText(FixtureGoalFormat).draftFrom(fields, track) { milli, places -> editableNumber(milli.toInt(), places, java.util.Locale.UK) }
+
+    @Test fun `the period's type is untilMet, else what the server picks`() {
+        assertEquals(ten, readDraft(waiting, yesNoTrack).fields?.period)
+        assertEquals(PeriodType.Fixed, readDraft(waiting.copy(untilMet = false), yesNoTrack).fields?.period?.type)
+        assertEquals(PeriodType.Calendar, readDraft(waiting.copy(untilMet = false, unit = PeriodUnit.Month), yesNoTrack).fields?.period?.type)
+        assertEquals(PeriodType.Calendar, readDraft(waiting.copy(untilMet = false, value = "1", count = "1"), yesNoTrack).fields?.period?.type)
+        assertEquals(ten, draftPeriod(waiting))
+        val stored = goal(period = ten)
+        assertEquals(stored, readDraft(draftOf(stored, yesNoTrack), yesNoTrack).fields)
+        assertFalse("turned off it is another goal", sameGoal(stored, readDraft(waiting.copy(untilMet = false), yesNoTrack).fields!!, yesNoTrack))
+    }
+
+    @Test fun `only At least and Exactly can wait, the others switch it back`() {
+        assertEquals(listOf(true, false, true, false), Comparison.entries.map { GoalDraft(comparison = it).canWait })
+        assertTrue(waiting.withComparison(Comparison.Exactly).untilMet)
+        assertFalse(waiting.withComparison(Comparison.AtMost).untilMet)
+        assertFalse(waiting.withComparison(Comparison.Between).untilMet)
+        assertFalse("not back on by itself", waiting.withComparison(Comparison.AtMost).withComparison(Comparison.AtLeast).untilMet)
+    }
+
+    @Test fun `a goal that waits is in total, also every 1 day`() {
+        val average = GoalDraft(value = "3", aggregate = Aggregate.Average, unit = PeriodUnit.Day, count = "10").withUntilMet(true)
+        assertEquals(Aggregate.Sum, average.shownAggregate)
+        assertEquals(Aggregate.Sum, readDraft(average, kmTrack).fields?.aggregate)
+        assertEquals(Aggregate.Sum, readDraft(average.copy(count = "1"), kmTrack).fields?.aggregate)
+    }
+
+    @Test fun `a day waited for takes 1 time, whatever was typed`() {
+        val day = waiting.copy(count = "1")
+        assertEquals(1L, readDraft(day, yesNoTrack).fields?.value)
+        assertFalse(draftMissing(day.copy(value = ""), yesNoTrack))
+        assertTrue(draftMissing(waiting.copy(value = ""), yesNoTrack))
+        assertEquals("At least 1 time within a day", GoalText(FixtureGoalFormat).draftSentence(day.copy(value = ""), yesNoTrack))
+        assertEquals("a Counter takes any number", 3L, readDraft(day, counterTrack).fields?.value)
+    }
+
+    @Test fun `sentences as typed while waiting`() {
+        val text = GoalText(FixtureGoalFormat)
+        assertEquals("At least 3 times within 10 days", text.draftSentence(waiting, yesNoTrack))
+        assertEquals("At least 3 times within … days", text.draftSentence(waiting.copy(count = ""), yesNoTrack))
+        assertEquals("At least 3 km within 10 days", text.draftSentence(waiting, kmTrack))
+        assertEquals("At least 3 km within … days", text.draftSentence(waiting.copy(count = ""), kmTrack))
+        assertEquals("At least 3 km within a day", text.draftSentence(waiting.copy(count = "1"), kmTrack))
+    }
+
+    @Test fun `refuses what can't wait, with the server's messages`() {
+        val above0 = "A goal whose next period starts when it's met needs a value above 0"
+        fun check(track: Track, draft: GoalDraft, field: GoalDraftField, message: String) {
+            val result = readDraft(draft, track)
+            assertNull(result.fields)
+            assertEquals(mapOf(field to message), result.errors)
+        }
+        check(yesNoTrack, waiting.copy(comparison = Comparison.AtMost), GoalDraftField.Comparison, "A goal whose next period starts when it's met takes at least or exactly")
+        check(kmTrack, waiting.copy(aggregate = Aggregate.Average), GoalDraftField.Aggregate, "A goal whose next period starts when it's met is always in total")
+        check(yesNoTrack, waiting.copy(comparison = Comparison.Exactly, value = "0"), GoalDraftField.Value, above0)
+        check(kmTrack, waiting.copy(value = "0"), GoalDraftField.Value, above0)
+        check(yesNoTrack, waiting.copy(value = "0"), GoalDraftField.Value, "At least starts at 1")
+    }
+
+    @Test fun `an untilMet version has a finished period once the stats counted one`() {
+        fun finished(result: GoalVersionResult?) = hasFinishedPeriod(ten, d("2026-11-30"), d("2026-12-16"), MONDAY, result)
+        assertFalse(finished(null))
+        assertFalse(finished(GoalVersionResult(0, 0)))
+        assertTrue(finished(GoalVersionResult(0, 1)))
+    }
+
+    // --- A Number goal per day ---
+
+    @Test fun `a day starts on average, can be in total, and keeps its choice apart`() {
+        val daily = GoalDraft(value = "10", unit = PeriodUnit.Day, count = "1")
+        val text = GoalText(FixtureGoalFormat)
+        assertEquals(Aggregate.Average, readDraft(daily, kmTrack).fields?.aggregate)
+        assertEquals("At least 10 km per day", text.draftSentence(daily, kmTrack))
+        val total = daily.withAggregate(Aggregate.Sum)
+        assertEquals(Aggregate.Sum, readDraft(total, kmTrack).fields?.aggregate)
+        assertEquals("At least 10 km in total per day", text.draftSentence(total, kmTrack))
+        // Typing Every 10 passes through 1.
+        assertEquals(Aggregate.Sum, readDraft(daily.copy(count = "10"), kmTrack).fields?.aggregate)
+    }
+
+    @Test fun `an unchanged day in total stays the same goal`() {
+        for (aggregate in Aggregate.entries) {
+            val stored = goal(value = 10_000, aggregate = aggregate, period = period(PeriodUnit.Day, 1))
+            val draft = draftOf(stored, kmTrack)
+            assertEquals(aggregate, draft.shownAggregate)
+            assertTrue(sameGoal(stored, readDraft(draft, kmTrack).fields!!, kmTrack))
+        }
     }
 }

@@ -729,6 +729,36 @@ class SyncManagerPullTest {
         assertEquals(9, rig.db.goalStatsDao().getVersionStats().single { it.versionServerId == 11L }.periodsMet)
     }
 
+    /** An untilMet period runs on past its expected last day, so its ring still needs the snapshot. */
+    @Test fun withGoals_anOverdueUntilMetPeriodHasItsSnapshot_aCalendarOneThatEndedHasNone() = runTest {
+        rig.goals = true
+        rig.stats = true
+        rig.enqueueJson(goalTracks)
+        rig.enqueueJson(goalTicks)
+        rig.enqueueJson(
+            goalsJson.replaceFirst(
+                goalVersion(11, 1, "atLeast", 3, "week", "2026-10-05"),
+                goalVersion(11, 1, "atLeast", 4, "day", "2026-10-05")
+                    .replace(""""type":"calendar","unit":"day","count":1""", """"type":"untilMet","unit":"day","count":10"""),
+            ),
+        )
+        rig.enqueueJson(
+            """{"ocs":{"meta":{"status":"ok","statuscode":200},"data":[
+            ${goalStats(30, 1, 11, "2026-10-16", "2026-10-25", 3, "overdue")},
+            ${goalStats(31, 2, 20, "2026-09-01", "2026-09-30", 50, "onTrack")}]}}""",
+        )
+
+        rig.syncManager.pull(window.first, window.second)
+
+        assertEquals("untilMet", rig.db.goalDao().getVersions().single { it.serverId == 11L }.periodType)
+        val stats = rig.db.goalStatsDao().getStats().associateBy { it.goalServerId }
+        val run = stats.getValue(1)
+        assertEquals("overdue", run.state)
+        assertEquals("2026-10-16", run.windowFrom)
+        assertEquals("progress 3, the phone's 3 days since 16 Oct", 0L, run.base)
+        assertNull(stats.getValue(2).windowFrom)
+    }
+
     @Test fun withGoals_progressAbove32Bits_unknownState_andAnUnreadableEntryIsLeftOut() = runTest {
         rig.goals = true
         rig.stats = true
