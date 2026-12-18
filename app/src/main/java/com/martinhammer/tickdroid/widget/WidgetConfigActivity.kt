@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import com.martinhammer.tickdroid.MainActivity
 import com.martinhammer.tickdroid.data.prefs.ThemeMode
 import com.martinhammer.tickdroid.data.prefs.UiPreferences
+import com.martinhammer.tickdroid.ui.theme.AppThemedSystemBars
 import com.martinhammer.tickdroid.ui.theme.TickdroidTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +83,7 @@ class WidgetConfigActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
+            AppThemedSystemBars(darkTheme)
             TickdroidTheme(darkTheme = darkTheme) {
                 WidgetConfigScreen(
                     kind = kind,

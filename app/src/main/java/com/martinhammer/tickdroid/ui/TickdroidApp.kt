@@ -25,6 +25,7 @@ import com.martinhammer.tickdroid.ui.settings.TrackDetailScreen
 import com.martinhammer.tickdroid.ui.settings.TracksSettingsScreen
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import com.martinhammer.tickdroid.ui.theme.AppThemedSystemBars
 import com.martinhammer.tickdroid.ui.theme.TickdroidTheme
 import java.time.LocalDate
 
@@ -63,6 +64,7 @@ fun TickdroidApp(rootViewModel: RootViewModel = hiltViewModel()) {
         ThemeMode.DARK -> true
     }
 
+    AppThemedSystemBars(darkTheme)
     TickdroidTheme(darkTheme = darkTheme) {
         TickdroidNav(authState = authState)
     }

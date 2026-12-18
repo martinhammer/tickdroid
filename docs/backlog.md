@@ -5,7 +5,6 @@ Not loaded at session start. New items: one line each, with the date.
 
 ## Next up
 
-- **System bar icons follow the phone's theme, not Tickdroid's** (found 16 Dec 2026; Martin: right after `feat/goals-until-met` is merged, on its own branch, e.g. `fix/system-bar-icons`). With the phone dark and Tickdroid's Theme set to Light, the status bar icons are white on a light background; the reverse should fail the same way (not tried). `MainActivity` and `WidgetConfigActivity` call `enableEdgeToEdge()` with no arguments, which reads the phone's setting, while `TickdroidTheme` gets the app's `darkTheme`. Fix: pass that `darkTheme` in through `SystemBarStyle.auto(…) { darkTheme }` for both bars, and call it again when it changes (as Now in Android's `MainActivity` does). `ValueEntryActivity` has the same call but sits over the home screen: look before changing it. Check both mismatched combinations, and switching the theme with the app open.
 
 ## Future considerations (not on the critical path)
 

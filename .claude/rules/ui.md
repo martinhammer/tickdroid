@@ -10,7 +10,7 @@ paths:
 ## Theme
 - `dynamicLightColorScheme` / `dynamicDarkColorScheme` with fallback palette.
 - `TickdroidTheme` is wired inside `TickdroidApp` and reads `RootViewModel.themeMode`. Choices: System / Light / Dark.
-- Edge-to-edge in `MainActivity`.
+- Edge-to-edge in `MainActivity`, `WidgetConfigActivity` and `ValueEntryActivity`. **System bar icons follow the app's Theme, not the phone's**: `AppThemedSystemBars(darkTheme)` (`ui/theme/SystemBars.kt`) calls `enableEdgeToEdge` again with `SystemBarStyle.auto(…) { darkTheme }` whenever the choice changes (the bare call reads the phone's night mode, so Light on a dark phone gave white icons on white). Both screens with the app's own background call it next to `TickdroidTheme`. `ValueEntryActivity` deliberately doesn't: its bars sit over the home screen and its scrim, so the phone's setting fits there. Modal bottom sheets need nothing, because material3 1.4 sets their window's icons from the sheet's content colour (`ModalBottomSheetDialogWrapper`).
 
 ## Auth / onboarding (`AuthScreen`)
 - Top bar: "Connect with Tickbuddy" + a `HelpOutline` action that opens a `ModalBottomSheet` with a one-paragraph explainer and labeled blurbs for each field.
