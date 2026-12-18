@@ -19,7 +19,7 @@ Key features available now:
 * Four track types: Yes/No, Counter, Number, Choice
 * Add / remove / rename / toggle private / reorder / archive tracks / manage goals
 * Custom colours and emoji icons for tracks
-* Goals with a progress ring round each track's badge on Today screen
+* Goals with a progress ring around each track's badge on Today screen
 * Settings to control editable days, light / dark theme setting, journal screen layout, journal grid density
 * Landscape mode is handled gracefully
 * Three types of home screen widgets

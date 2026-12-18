@@ -1,3 +1,4 @@
 Goal's next period can start when the goal is met, instead of fixed schedule, for "At least" and "Exactly" comparisons. Requires Tickbuddy 3.4.0 or later.
 Number track goals with period of 1 day can now have "In total" aggregate.
 Cosmetic fix for goal sentence date format in US English locale.
+Fix for system bar icons when Tickdroid theme does not match system theme.
