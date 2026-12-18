@@ -56,17 +56,17 @@ class GoalEditor @Inject constructor(
      */
     suspend fun create(track: Track, goal: Goal?, fields: GoalFields, since: LocalDate, key: String?): GoalChange {
         val trackId = track.serverId ?: return GoalChange.Failed(SAVE_FAILED)
-        val wire = WireFields.of(track, fields)
+        val wire = WireFields.of(track, fields, serverFeatures.goalsUntilMet.value)
         return run(SAVE_FAILED) {
             if (goal == null) {
                 it.createGoal(
                     trackId, wire.comparison, wire.value, wire.value2, wire.aggregate,
-                    wire.periodUnit, wire.periodCount, wire.options, since.toString(), header(key),
+                    wire.periodType, wire.periodUnit, wire.periodCount, wire.options, since.toString(), header(key),
                 )
             } else {
                 it.addGoalVersion(
                     goal.serverId, wire.comparison, wire.value, wire.value2, wire.aggregate,
-                    wire.periodUnit, wire.periodCount, wire.options, since.toString(), header(key),
+                    wire.periodType, wire.periodUnit, wire.periodCount, wire.options, since.toString(), header(key),
                 )
             }
         }
@@ -74,22 +74,22 @@ class GoalEditor @Inject constructor(
 
     /** Fixes [version] in place with every field: its dates stay, its periods are evaluated again. */
     suspend fun fix(track: Track, goal: Goal, version: GoalVersion, fields: GoalFields): GoalChange {
-        val wire = WireFields.of(track, fields)
+        val wire = WireFields.of(track, fields, serverFeatures.goalsUntilMet.value)
         return run(SAVE_FAILED) {
             it.fixGoalVersion(
                 goal.serverId, version.serverId, wire.comparison, wire.value, wire.value2, wire.aggregate,
-                wire.periodUnit, wire.periodCount, wire.options,
+                wire.periodType, wire.periodUnit, wire.periodCount, wire.options,
             )
         }
     }
 
     /** A new version from today: the current one ends today. */
     suspend fun newFromToday(track: Track, goal: Goal, fields: GoalFields, key: String?): GoalChange {
-        val wire = WireFields.of(track, fields)
+        val wire = WireFields.of(track, fields, serverFeatures.goalsUntilMet.value)
         return run(SAVE_FAILED) {
             it.addGoalVersion(
                 goal.serverId, wire.comparison, wire.value, wire.value2, wire.aggregate,
-                wire.periodUnit, wire.periodCount, wire.options, clock.today().toString(), header(key),
+                wire.periodType, wire.periodUnit, wire.periodCount, wire.options, clock.today().toString(), header(key),
             )
         }
     }
@@ -178,19 +178,21 @@ private fun Response<Unit>.orThrow() {
 /**
  * [GoalFields] as the form sends them: a Number's values through [numberToWire], others as whole
  * numbers; `value2` only with `between`, `aggregate` only on a Number, `options[]` only on a
- * Choice; the period as unit and count, never its type.
+ * Choice; the period's type only when asked for ([of]'s `sendType`, capability `goalsUntilMet`).
  */
 internal data class WireFields(
     val comparison: String,
     val value: String,
     val value2: String?,
     val aggregate: String?,
+    /** Null on a server without `goalsUntilMet`, which then gets the requests it always got. */
+    val periodType: String?,
     val periodUnit: String,
     val periodCount: Int,
     val options: List<Int>?,
 ) {
     companion object {
-        fun of(track: Track, fields: GoalFields): WireFields {
+        fun of(track: Track, fields: GoalFields, sendType: Boolean): WireFields {
             val number = track.type == TrackType.Number
             fun wire(v: Long): String = if (number) numberToWire(v.toInt()) else v.toString()
             return WireFields(
@@ -198,6 +200,7 @@ internal data class WireFields(
                 value = wire(fields.value),
                 value2 = if (fields.comparison == Comparison.Between) fields.value2?.let(::wire) else null,
                 aggregate = if (number) fields.aggregate?.wire else null,
+                periodType = if (sendType) fields.period.type.wire else null,
                 periodUnit = fields.period.unit.wire,
                 periodCount = fields.period.count,
                 options = if (track.type == TrackType.Choice) fields.options.distinct().sorted() else null,

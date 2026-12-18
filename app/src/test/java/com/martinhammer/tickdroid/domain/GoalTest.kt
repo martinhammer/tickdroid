@@ -45,6 +45,23 @@ class GoalTest {
         assertFalse("unknown type, unit or a missing count", version(period = null).isReadable(yesNo))
     }
 
+    @Test fun `an untilMet goal is readable with any unit, at least or exactly, a Number in total`() {
+        for (unit in PeriodUnit.entries) {
+            val period = GoalPeriod(PeriodType.UntilMet, unit, 10)
+            assertTrue(version(period = period).isReadable(yesNo))
+            assertTrue(version(comparison = Comparison.Exactly, period = period).isReadable(yesNo))
+        }
+        val ten = GoalPeriod(PeriodType.UntilMet, PeriodUnit.Day, 10)
+        assertTrue(version(period = ten.copy(count = 1)).isReadable(yesNo))
+        assertTrue(version(period = ten, options = listOf(1)).isReadable(choice))
+        assertFalse(version(period = ten.copy(count = 100)).isReadable(yesNo))
+        assertFalse(version(comparison = Comparison.AtMost, period = ten).isReadable(yesNo))
+        assertFalse(version(comparison = Comparison.Between, value2 = 5, period = ten).isReadable(yesNo))
+        assertTrue(version(aggregate = Aggregate.Sum, period = ten).isReadable(number))
+        assertFalse(version(aggregate = Aggregate.Average, period = ten).isReadable(number))
+        assertEquals(PeriodType.UntilMet, PeriodType.fromWire("untilMet"))
+    }
+
     @Test fun `unknown comparison, aggregate or track type is read-only`() {
         assertFalse(version(comparison = null).isReadable(yesNo))
         assertFalse("a Number needs a known aggregate", version(aggregate = null).isReadable(number))
@@ -86,6 +103,10 @@ class GoalTest {
         assertTrue(samePeriod(GoalPeriod(PeriodType.Fixed, PeriodUnit.Day, 1), GoalPeriod(PeriodType.Calendar, PeriodUnit.Day, 1)))
         assertFalse(samePeriod(week, GoalPeriod(PeriodType.Calendar, PeriodUnit.Week, 2)))
         assertFalse(samePeriod(GoalPeriod(PeriodType.Fixed, PeriodUnit.Day, 7), week))
+        val untilMetDay = GoalPeriod(PeriodType.UntilMet, PeriodUnit.Day, 1)
+        assertFalse(samePeriod(untilMetDay, GoalPeriod(PeriodType.Calendar, PeriodUnit.Day, 1)))
+        assertFalse(samePeriod(untilMetDay, GoalPeriod(PeriodType.Fixed, PeriodUnit.Day, 1)))
+        assertTrue(samePeriod(untilMetDay, untilMetDay.copy()))
     }
 
     @Test fun `a write's period type is fixed for 2 or more days, calendar otherwise`() {
@@ -101,6 +122,8 @@ class GoalTest {
 
     @Test fun `states read from the wire, an unknown one kept`() {
         assertEquals(GoalState.NeededToday, GoalState.fromWire("neededToday"))
+        assertEquals(GoalState.Overdue, GoalState.fromWire("overdue"))
+        assertEquals(GoalState.ReachedLate, GoalState.fromWire("reachedLate"))
         assertEquals(GoalState.Unknown("almostThere"), GoalState.fromWire("almostThere"))
         assertNull(Comparison.fromWire("near"))
         assertEquals(Comparison.Between, Comparison.fromWire("between"))

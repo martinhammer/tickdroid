@@ -15,11 +15,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import java.time.LocalDate
+import java.util.Locale
 
 /**
  * Runs Tickbuddy's shared goal-text fixture (`tests/fixtures/goal-texts.json`, copied unchanged)
- * through [GoalText]: the sentence, and with stats the progress, state, goal streak, Today's line
- * and the summary, built with the web's own joins. Shared by GoalTextFixtureTest (JVM) and
+ * through [GoalText]: the sentence and a version's dates, and with stats the open period, progress,
+ * state, goal streak, Today's line and the summary, built with the web's own joins. Shared by GoalTextFixtureTest (JVM) and
  * GoalTextIcuTest (the phone's ICU).
  */
 object GoalTextFixture {
@@ -29,17 +30,23 @@ object GoalTextFixture {
         override fun toString() = "$case: $field: \"$want\" ≠ \"$got\""
     }
 
-    /** Every case's mismatches, and how many cases ran. */
-    fun run(fixture: String, format: GoalFormat): Pair<Int, List<Mismatch>> {
-        val text = GoalText(format)
+    /**
+     * The mismatches, and how many cases ran. [formatFor] gives the formatter for a case's `locale`
+     * (en-GB when the case has none), or null to skip the case.
+     */
+    fun run(fixture: String, formatFor: (locale: Locale) -> GoalFormat?): Pair<Int, List<Mismatch>> {
         val cases = Json.parseToJsonElement(fixture).jsonObject.getValue("cases").jsonArray
         val mismatches = mutableListOf<Mismatch>()
+        var ran = 0
         for (element in cases) {
             val case = element.jsonObject
+            val text = GoalText(formatFor(Locale.forLanguageTag(case.str("locale") ?: "en-GB")) ?: continue)
+            ran++
             val name = case.str("name")!!
             val today = LocalDate.parse(case.str("today"))
             val track = track(case.getValue("track").jsonObject)
-            val fields = fields(case.getValue("version").jsonObject, track)
+            val version = case.getValue("version").jsonObject
+            val fields = fields(version, track)
             val expect = case.getValue("expect").jsonObject
             fun check(field: String, got: () -> String) {
                 val want = expect.str(field) ?: return
@@ -47,16 +54,18 @@ object GoalTextFixture {
                 if (value != want) mismatches += Mismatch(name, field, want, value)
             }
             check("sentence") { text.goalSentence(fields, track) }
+            check("dates") { text.versionDatesText(LocalDate.parse(version.str("since")), version.str("until")?.let(LocalDate::parse)) }
             val stats = case["stats"]?.takeUnless { it is JsonNull }?.jsonObject ?: continue
             val standing = standing(stats, track, today)
             val parts = text.goalLineParts(standing, fields, track, today)
+            check("thisPeriod") { text.thisPeriodText(fields.period, standing.period, today) }
             check("progress") { parts.progress }
             check("state") { parts.state }
             check("streak") { parts.streak }
             check("line") { parts.text }
             check("summary") { text.goalSummary(standing, fields, track, today) }
         }
-        return cases.size to mismatches
+        return ran to mismatches
     }
 
     private fun track(json: JsonObject): Track {

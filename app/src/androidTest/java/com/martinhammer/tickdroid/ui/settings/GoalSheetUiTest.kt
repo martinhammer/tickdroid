@@ -1,6 +1,10 @@
 package com.martinhammer.tickdroid.ui.settings
 
+import android.util.Log
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -9,20 +13,34 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso
+import com.martinhammer.tickdroid.domain.Aggregate
 import com.martinhammer.tickdroid.domain.Comparison
 import com.martinhammer.tickdroid.domain.GoalDraft
 import com.martinhammer.tickdroid.domain.GoalDraftField
 import com.martinhammer.tickdroid.domain.GoalPeriod
 import com.martinhammer.tickdroid.domain.GoalText
 import com.martinhammer.tickdroid.domain.GoalVersion
+import com.martinhammer.tickdroid.domain.GoalVersionResult
+import com.martinhammer.tickdroid.domain.PeriodType
 import com.martinhammer.tickdroid.domain.PeriodUnit
 import com.martinhammer.tickdroid.domain.Track
 import com.martinhammer.tickdroid.domain.TrackType
@@ -59,6 +77,8 @@ class GoalSheetUiTest {
         current: GoalStatus.Current? = null,
         checked: Boolean = false,
         focus: GoalDraftField? = null,
+        untilMetSupported: Boolean = false,
+        results: Map<Long, GoalVersionResult> = emptyMap(),
         onSave: (GoalDraft) -> Unit = {},
     ) {
         rule.setContent {
@@ -75,6 +95,9 @@ class GoalSheetUiTest {
                         firstDay = 1,
                         minSince = null,
                         saving = false,
+                        untilMetSupported = untilMetSupported,
+                        standing = null,
+                        results = results,
                     ),
                     goalText = goalText,
                     onDraftChange = { state = state.copy(draft = it) },
@@ -98,6 +121,8 @@ class GoalSheetUiTest {
         rule.onNodeWithTag("saveGoal").performScrollTo().assertIsNotEnabled()
 
         rule.onNodeWithTag("goalValue").performTextInput("5")
+        // The keyboard still sliding in moves the form under the click on Save, which is then lost.
+        Espresso.closeSoftKeyboard()
         rule.onNodeWithText("At least 5 times per week").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("goalStartDate").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("saveGoal").performScrollTo().assertIsEnabled().performClick()
@@ -111,10 +136,108 @@ class GoalSheetUiTest {
         rule.onNodeWithText("To (km)").assertIsDisplayed()
     }
 
-    @Test fun number_oneDay_isAlwaysOnAverage() {
+    @Test fun number_oneDay_isAlwaysOnAverage_withoutTheFlag() {
         show(number, newForm(GoalDraft(unit = PeriodUnit.Day, count = "1")))
-        rule.onNodeWithTag("goalAggregate-average").assertIsNotEnabled()
+        rule.onNodeWithTag("goalAggregate-average").assertIsNotEnabled().assertIsSelected()
         rule.onNodeWithTag("goalAggregate-sum").assertIsNotEnabled()
+    }
+
+    @Test fun number_oneDay_canBeInTotal_withTheFlag() {
+        show(number, newForm(GoalDraft(value = "10", unit = PeriodUnit.Day, count = "1")), untilMetSupported = true)
+        rule.onNodeWithTag("goalAggregate-average").assertIsSelected()
+        rule.onNodeWithTag("goalAggregate-sum").assertIsEnabled().performClick().assertIsSelected()
+        rule.onNodeWithText("At least 10.0 km in total per day").performScrollTo().assertIsDisplayed()
+    }
+
+    // --- Next period starts (T4, T5) ---
+
+    @Test fun nextPeriodStarts_absentWithoutTheFlag() {
+        show(yesNo)
+        rule.onNodeWithText("Next period starts").assertDoesNotExist()
+        rule.onNodeWithTag("goalWhenMet").assertDoesNotExist()
+    }
+
+    @Test fun nextPeriodStarts_describesTheChosenOne_andFollowsTheComparison() {
+        show(yesNo, newForm(GoalDraft(value = "1", unit = PeriodUnit.Day, count = "10")), untilMetSupported = true)
+        rule.onNodeWithTag("goalFixedSchedule").performScrollTo().assertIsSelected()
+        rule.onNodeWithText("When the period ends").assertExists()
+        rule.onNodeWithTag("goalWhenMet").performClick().assertIsSelected()
+        rule.onNodeWithText("The day after the goal is met").assertExists()
+        rule.onNodeWithText("At least 1 time within 10 days").assertExists()
+
+        rule.onNodeWithTag("goalComparison").performScrollTo().performClick()
+        rule.onNodeWithText("At most").performClick()
+        rule.onNodeWithTag("goalWhenMet").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("goalFixedSchedule").assertIsSelected()
+        rule.onNodeWithText("At most 1 time per 10 days").assertExists()
+    }
+
+    @Test fun whenTheGoalIsMet_fixesAggregateToInTotal_andTimesTo1PerDay() {
+        show(number, newForm(GoalDraft(value = "3", aggregate = Aggregate.Average)), untilMetSupported = true)
+        rule.onNodeWithTag("goalWhenMet").performScrollTo().performClick()
+        rule.onNodeWithTag("goalAggregate-sum").performScrollTo().assertIsNotEnabled().assertIsSelected()
+        rule.onNodeWithTag("goalAggregate-average").assertIsNotEnabled()
+    }
+
+    @Test fun whenTheGoalIsMet_perDay_timesIs1AndDisabled() {
+        show(yesNo, newForm(GoalDraft(unit = PeriodUnit.Day, count = "1", untilMet = true)), untilMetSupported = true)
+        rule.onNodeWithTag("goalValue").assertIsNotEnabled().assertTextContains("1")
+        rule.onNodeWithTag("saveGoal").performScrollTo().assertIsEnabled()
+    }
+
+    @Test fun theSentenceComesAfterStartDate() {
+        show(yesNo, untilMetSupported = true)
+        val next = rule.onNodeWithTag("goalWhenMet").getUnclippedBoundsInRoot()
+        val start = rule.onNodeWithTag("goalStartDate").getUnclippedBoundsInRoot()
+        val sentence = rule.onNodeWithTag("goalSentence").getUnclippedBoundsInRoot()
+        val save = rule.onNodeWithTag("saveGoal").getUnclippedBoundsInRoot()
+        assertTrue(next.bottom < start.top)
+        assertTrue(start.bottom < sentence.top)
+        assertTrue(sentence.bottom < save.top)
+    }
+
+    /** T4: at the largest font size on a 360dp phone the labels wrap in full, both segments as tall. */
+    @Test fun nextPeriodStarts_labelsWrapInFull_on360dpAtTheLargestFont() {
+        val lines = mutableMapOf<Pair<Float, Boolean>, List<String>>()
+        var scale by mutableStateOf(1f)
+        var draft by mutableStateOf(GoalDraft())
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                TickdroidTheme {
+                    Box(Modifier.width(360.dp)) {
+                        GoalForm(
+                            context = GoalFormContext(
+                                yesNo, newForm(draft), emptyMap(), null, today, 1, null, false,
+                                untilMetSupported = true, standing = null, results = emptyMap(),
+                            ),
+                            goalText = goalText, onDraftChange = { draft = it }, onSinceChange = {}, onFixChange = {}, onSave = {},
+                        )
+                    }
+                }
+            }
+        }
+        for (s in listOf(0.7f, 1f, 1.3f, 2f)) for (met in listOf(false, true)) {
+            scale = s
+            draft = GoalDraft(untilMet = met)
+            rule.waitForIdle()
+            for ((label, chosen) in listOf("On a fixed schedule" to !met, "When the goal is met" to met)) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                rule.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                val layout = layouts.single()
+                // Not hasVisualOverflow: its width half is true by a rounded pixel for a label that fits.
+                assertFalse("$label at $s is cut", layout.didOverflowHeight)
+                assertEquals("$label at $s in full", label.length, layout.getLineEnd(layout.lineCount - 1))
+                assertFalse("$label at $s is ellipsized", (0 until layout.lineCount).any(layout::isLineEllipsized))
+                val text = (0 until layout.lineCount).map { label.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim() }
+                lines[s to chosen] = lines[s to chosen].orEmpty() + text.joinToString(" / ")
+            }
+            val fixed = rule.onNodeWithTag("goalFixedSchedule").getUnclippedBoundsInRoot()
+            val whenMet = rule.onNodeWithTag("goalWhenMet").getUnclippedBoundsInRoot()
+            assertEquals((fixed.bottom - fixed.top).value, (whenMet.bottom - whenMet.top).value, 0.6f)
+            // One line each at this size: as tall as the Period row, not its 48dp touch targets.
+            if (s == 0.7f && !met) assertEquals(40f, (fixed.bottom - fixed.top).value, 0.6f)
+        }
+        lines.forEach { (key, value) -> Log.i("NextPeriodLabels", "scale ${key.first}, chosen ${key.second}: $value") }
     }
 
     @Test fun aFailedSave_showsTheMessageUnderTimes_andFocusesIt() {
@@ -167,6 +290,17 @@ class GoalSheetUiTest {
         rule.onNodeWithTag("goalFix").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("New goal from this week").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Save").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun change_anUntilMetGoal_hasRadiosOnceAPeriodWasCounted() {
+        val version = current("2026-11-30").version.copy(period = GoalPeriod(PeriodType.UntilMet, PeriodUnit.Day, 10))
+        val status = GoalStatus.Current(version, version.fields(yesNo)!!)
+        val draft = GoalDraft(value = "5", unit = PeriodUnit.Day, count = "10", untilMet = true)
+        show(
+            yesNo, GoalFormState(GoalFormMode.Change, draft, today, key = "k"), current = status,
+            untilMetSupported = true, results = mapOf(70L to GoalVersionResult(1, 2)),
+        )
+        rule.onNodeWithText("New goal from today").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun change_noRadiosInTheFirstPeriod() {

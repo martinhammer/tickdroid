@@ -177,6 +177,9 @@ class GoalViewModel @Inject constructor(
     val online: StateFlow<Boolean> = networkMonitor.isOnline
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = true)
 
+    /** The server's `goalsUntilMet`: the form offers Next period starts, and a 1-day Number goal in total. */
+    val goalsUntilMet: StateFlow<Boolean> = serverFeatures.goalsUntilMet
+
     private val _events = Channel<GoalEvent>(Channel.BUFFERED)
     val events: Flow<GoalEvent> = _events.receiveAsFlow()
 
@@ -254,7 +257,8 @@ class GoalViewModel @Inject constructor(
                     return
                 }
                 val since = current.version.since ?: return
-                val radios = hasFinishedPeriod(current.fields.period, since, today, firstDay)
+                val result = ui.results[current.version.serverId]
+                val radios = hasFinishedPeriod(current.fields.period, since, today, firstDay, result)
                 if (!radios || form.fix) {
                     { goalEditor.fix(track, goal, current.version, fields) }
                 } else {
@@ -322,8 +326,10 @@ class GoalViewModel @Inject constructor(
         h[KEY_VALUE] = value.draft.value
         h[KEY_VALUE2] = value.draft.value2
         h[KEY_AGGREGATE] = value.draft.aggregate.wire
+        h[KEY_ONE_DAY_AGGREGATE] = value.draft.oneDayAggregate.wire
         h[KEY_UNIT] = value.draft.unit.wire
         h[KEY_COUNT] = value.draft.count
+        h[KEY_UNTIL_MET] = value.draft.untilMet
         h[KEY_OPTIONS] = value.draft.options.toIntArray()
         h[KEY_SINCE] = value.since.toEpochDay()
         h[KEY_FIX] = value.fix
@@ -339,8 +345,10 @@ class GoalViewModel @Inject constructor(
             value = h[KEY_VALUE] ?: "",
             value2 = h[KEY_VALUE2] ?: "",
             aggregate = Aggregate.fromWire(h[KEY_AGGREGATE]) ?: Aggregate.Sum,
+            oneDayAggregate = Aggregate.fromWire(h[KEY_ONE_DAY_AGGREGATE]) ?: Aggregate.Average,
             unit = PeriodUnit.fromWire(h[KEY_UNIT]) ?: PeriodUnit.Week,
             count = h[KEY_COUNT] ?: "1",
+            untilMet = h[KEY_UNTIL_MET] ?: false,
             options = h.get<IntArray>(KEY_OPTIONS)?.toList().orEmpty(),
         )
         return GoalFormState(
@@ -355,7 +363,14 @@ class GoalViewModel @Inject constructor(
 
     private companion object {
         /** Where focus goes after a failed Save: the form's order, as the web's. */
-        val FIELD_ORDER = listOf(GoalDraftField.Options, GoalDraftField.Value, GoalDraftField.Value2, GoalDraftField.Count)
+        val FIELD_ORDER = listOf(
+            GoalDraftField.Options,
+            GoalDraftField.Aggregate,
+            GoalDraftField.Comparison,
+            GoalDraftField.Value,
+            GoalDraftField.Value2,
+            GoalDraftField.Count,
+        )
 
         const val KEY_AUTO_OPENED = "goal.autoOpened"
         const val KEY_MODE = "goal.form.mode"
@@ -363,8 +378,10 @@ class GoalViewModel @Inject constructor(
         const val KEY_VALUE = "goal.form.value"
         const val KEY_VALUE2 = "goal.form.value2"
         const val KEY_AGGREGATE = "goal.form.aggregate"
+        const val KEY_ONE_DAY_AGGREGATE = "goal.form.oneDayAggregate"
         const val KEY_UNIT = "goal.form.unit"
         const val KEY_COUNT = "goal.form.count"
+        const val KEY_UNTIL_MET = "goal.form.untilMet"
         const val KEY_OPTIONS = "goal.form.options"
         const val KEY_SINCE = "goal.form.since"
         const val KEY_FIX = "goal.form.fix"

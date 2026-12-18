@@ -108,6 +108,7 @@ fun GoalScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val online by viewModel.online.collectAsStateWithLifecycle()
+    val untilMetSupported by viewModel.goalsUntilMet.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val goalText = rememberGoalText()
@@ -241,6 +242,9 @@ fun GoalScreen(
                     firstDay = firstDay,
                     minSince = state.minSince,
                     saving = state.saving,
+                    untilMetSupported = untilMetSupported,
+                    standing = state.standing,
+                    results = state.results,
                 ),
                 goalText = goalText,
                 onDraftChange = viewModel::updateDraft,
@@ -289,7 +293,7 @@ fun GoalScreen(
         HelpSheet(
             title = ABOUT_GOALS,
             // "(currently Monday)" only from the server's own week start.
-            paragraphs = aboutGoalsParagraphs(state.weekStart?.let(goalText::weekdayName)),
+            paragraphs = aboutGoalsParagraphs(state.weekStart?.let(goalText::weekdayName), untilMetSupported),
             onDismiss = { showHelp = false },
         )
     }

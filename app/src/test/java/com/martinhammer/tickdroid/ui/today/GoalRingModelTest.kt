@@ -181,4 +181,83 @@ class GoalRingModelTest {
         assertEquals("", parts.state)
         assertEquals("Goal: at least 4 times per week", text.goalLabel(unticked.shownStanding, unticked.fields, yesNo, today, state = ""))
     }
+
+    // --- Goals that wait until they're met (T1, T2) ---
+
+    private val ten = GoalPeriod(PeriodType.UntilMet, PeriodUnit.Day, 10)
+    private val late = today.minusDays(3) // the expected last day
+    private val start = today.minusDays(12)
+
+    private fun waiting(value: Long = 3, comparison: Comparison = Comparison.AtLeast) = goal(version(comparison, value, period = ten))
+
+    private fun waitingStanding(
+        progress: Long = 2,
+        state: GoalState = GoalState.Overdue,
+        asOf: LocalDate = today,
+        to: LocalDate = late,
+    ) = GoalStanding(7, asOf, 70, PeriodRange(start, to), progress, state, 1, 0, null, 0, 0, start, 0)
+
+    private val two = ticks(start to 1, late.plusDays(1) to 1)
+
+    @Test fun `an overdue goal keeps its ring past its expected last day, days after it counted`() {
+        val m = goalRingModel(yesNo, waiting(), waitingStanding(), two, today)!!
+        assertEquals("the tick after the expected day counts", 2L, m.total)
+        assertTrue(m.overdue)
+        assertFalse(m.neededToday)
+        assertFalse(m.leavesOutState)
+        assertEquals("3 days overdue", GoalText(FixtureGoalFormat).overdueText(m.standing, today))
+    }
+
+    @Test fun `the overdue line stays after an offline midnight and counts up`() {
+        val m = goalRingModel(yesNo, waiting(), waitingStanding(asOf = today.minusDays(1)), two, today)!!
+        assertTrue(m.overdue)
+        val parts = GoalText(FixtureGoalFormat).goalLineParts(m.shownStanding, m.fields, yesNo, today)
+        assertEquals("3 days overdue", parts.state)
+        // The phone never turns "Needed today" into overdue itself.
+        val needed = waitingStanding(state = GoalState.NeededToday, asOf = today.minusDays(1), to = today.minusDays(1))
+        val n = goalRingModel(yesNo, waiting(), needed, two, today)!!
+        assertFalse(n.overdue)
+        assertFalse(n.neededToday)
+        assertTrue(n.leavesOutState)
+    }
+
+    @Test fun `reached offline the line goes, and the ring is full and stays full the next day`() {
+        val reached = two + ticks(today to 1)
+        for (day in listOf(today, today.plusDays(1))) {
+            val m = goalRingModel(yesNo, waiting(), waitingStanding(), reached, day)!!
+            assertEquals(3L, m.total)
+            assertEquals(m.lap, m.total)
+            assertFalse(m.overdue)
+            assertEquals(null, m.shownStanding.state)
+        }
+        // A tick today that doesn't reach it: still overdue.
+        assertTrue(goalRingModel(yesNo, waiting(4), waitingStanding(), reached, today)!!.overdue)
+    }
+
+    @Test fun `words said of the day they were read go the next day`() {
+        val text = GoalText(FixtureGoalFormat)
+        val met = waitingStanding(state = GoalState.Met, to = today.plusDays(2))
+        fun parts(standing: GoalStanding, day: LocalDate): GoalText.LineParts {
+            val m = goalRingModel(yesNo, waiting(2), standing, two, day)!!
+            return text.goalLineParts(m.shownStanding, m.fields, yesNo, day)
+        }
+        assertEquals("Met today", parts(met, today).state)
+        assertEquals("", parts(met, today.plusDays(1)).state)
+        assertEquals("2 of 2 this period", parts(met, today.plusDays(1)).progress)
+        // On track, until the expected day has passed ("2 more by today" otherwise).
+        val onTrack = waitingStanding(progress = 2, state = GoalState.OnTrack, to = today.plusDays(1)).copy(remaining = 1)
+        fun state(day: LocalDate): String {
+            val m = goalRingModel(yesNo, waiting(3), onTrack, two, day)!!
+            return text.goalLineParts(m.shownStanding, m.fields, yesNo, day).state
+        }
+        assertEquals("1 more by tomorrow", state(today))
+        assertEquals("1 more by today", state(today.plusDays(1)))
+        assertEquals("", state(today.plusDays(2)))
+    }
+
+    @Test fun `Needed today on a waiting goal is as on any other`() {
+        val s = waitingStanding(state = GoalState.NeededToday, to = today)
+        assertTrue(goalRingModel(yesNo, waiting(), s, two, today)!!.neededToday)
+        assertFalse(goalRingModel(yesNo, waiting(), s, two + ticks(today to 1), today)!!.neededToday)
+    }
 }

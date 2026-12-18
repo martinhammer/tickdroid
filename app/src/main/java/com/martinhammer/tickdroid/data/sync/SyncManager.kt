@@ -469,7 +469,8 @@ class SyncManager @Inject constructor(
         today: LocalDate,
         trackLocalId: Long,
     ): Pair<LocalDate, Long?>? {
-        if (today.isBefore(from) || today.isAfter(to)) return null
+        // An untilMet period's `to` is only when it is expected to be met: overdue, it runs on.
+        if (today.isBefore(from) || (today.isAfter(to) && version.period?.isUntilMet != true)) return null
         val windowFrom = maxOf(from, today.minusDays(SYNC_WINDOW_DAYS))
         val whollyInside = windowFrom == from
         val average = track.type == TrackType.Number && version.aggregate == Aggregate.Average

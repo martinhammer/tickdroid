@@ -6,6 +6,7 @@ import com.martinhammer.tickdroid.domain.Comparison
 import com.martinhammer.tickdroid.domain.Goal
 import com.martinhammer.tickdroid.domain.GoalFields
 import com.martinhammer.tickdroid.domain.GoalPeriod
+import com.martinhammer.tickdroid.domain.PeriodType
 import com.martinhammer.tickdroid.domain.PeriodUnit
 import com.martinhammer.tickdroid.domain.Track
 import kotlinx.coroutines.flow.first
@@ -109,10 +110,35 @@ class GoalChangesTest {
         assertEquals(listOf("week"), fields["period[unit]"])
         assertEquals(listOf("1"), fields["period[count]"])
         assertEquals(listOf(today.toString()), fields["since"])
-        assertFalse("never period[type]", "period[type]" in fields)
+        assertFalse("no period[type] without goalsUntilMet", "period[type]" in fields)
         assertFalse("value2" in fields || "aggregate" in fields || "options[]" in fields)
         assertReRead()
         assertEquals(11L, storedGoal(track)?.currentVersion(today)?.serverId)
+    }
+
+    @Test fun withGoalsUntilMet_everyWriteSendsThePeriodType() = runTest {
+        rig.goalsUntilMet = true
+        rig.seedServerFeatures()
+        val track = seed("[$goal]")
+        val stored = storedGoal(track)!!
+        val version = stored.versions.single()
+        suspend fun typeSent(change: suspend () -> GoalChange): Pair<String, List<String>?> {
+            rig.enqueueJson(ok(goal))
+            enqueueReRead()
+            assertEquals(GoalChange.Done, change())
+            val request = rig.takeApiRequest()
+            val type = form(request.body.readUtf8())["period[type]"]
+            assertReRead()
+            return request.method!! to type
+        }
+        val untilMet = weekly.copy(period = GoalPeriod(PeriodType.UntilMet, PeriodUnit.Day, 10))
+        assertEquals("POST" to listOf("untilMet"), typeSent { editor.create(track, null, untilMet, today, null) })
+        assertEquals(
+            "POST" to listOf("fixed"),
+            typeSent { editor.newFromToday(track, stored, weekly.copy(period = GoalPeriod.of(PeriodUnit.Day, 10)), null) },
+        )
+        // A Fix that turns the setting off says so: without a type the server would keep untilMet.
+        assertEquals("PUT" to listOf("calendar"), typeSent { editor.fix(track, stored, version, weekly) })
     }
 
     @Test fun aLostAnswer_theSecondPressSendsTheSameKey_withoutTheFlagNoKey() = runTest {

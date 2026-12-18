@@ -117,9 +117,16 @@ internal fun TodayRow(
     dismissTooltip: Boolean = false,
     onOpenGoal: () -> Unit = {},
 ) {
-    // "Needed today" follows the real today; today's square is outlined only on today's page.
-    val needed = ring?.neededToday == true
     val goalText = rememberGoalText()
+    // "Needed today" or "3 days overdue" follows the real today; today's square is outlined only
+    // on today's page.
+    val neededText = when {
+        ring == null -> null
+        ring.overdue -> goalText.overdueText(ring.standing, today)
+        ring.neededToday -> NEEDED_TODAY
+        else -> null
+    }
+    val needed = neededText != null
     // Notes open only on a day that can be changed, and only when the server keeps notes. On a
     // locked day the name and the note still answer a tap, with the cell's locked-day toast.
     val canWriteNote = notesSupported && editable
@@ -211,7 +218,7 @@ internal fun TodayRow(
                         onAdjustCounter = onAdjustCounter,
                     )
                 }
-                if (needed) NeededTodayLine()
+                if (neededText != null) NeededLine(neededText)
                 if (notesSupported && note != null) {
                     NoteLine(
                         trackName = track.name,
@@ -251,9 +258,9 @@ internal fun TodayRow(
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
-/** "◎ Needed today" (D1, D8k): the target in the streak's grey, the words bold in `onSurface`. */
+/** "◎ Needed today" (D1, D8k) or "◎ 3 days overdue": the target in the streak's grey, the words bold in `onSurface`. */
 @Composable
-private fun NeededTodayLine() {
+private fun NeededLine(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("todayNeeded")) {
         Icon(
             painterResource(R.drawable.ic_goal),
@@ -263,7 +270,7 @@ private fun NeededTodayLine() {
         )
         Spacer(Modifier.width(4.dp))
         Text(
-            NEEDED_TODAY,
+            text,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
@@ -444,7 +451,7 @@ private fun Squares(
                 val out = OutlineGap.toPx() + OutlineWidth.toPx() / 2
                 val stroke = OutlineWidth.toPx()
                 drawRoundRect(
-                    // Needed today (D8k): solid, in the track's colour.
+                    // Needed today (D8k) or overdue: solid, in the track's colour.
                     color = if (neededOutline) full else outline,
                     topLeft = Offset(left - out, inset - out),
                     size = Size(square + out * 2, square + out * 2),

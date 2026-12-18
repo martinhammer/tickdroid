@@ -75,6 +75,14 @@ class ServerFeatures @Inject constructor(@ApplicationContext context: Context) {
     /** Tickbuddy 3.3.0+: goals (`/api/goals`, `goals` in stats, `firstDayOfWeek` in preferences). */
     val goals: StateFlow<Boolean> = _goals.asStateFlow()
 
+    private val _goalsUntilMet = MutableStateFlow(prefs.getBoolean(KEY_GOALS_UNTIL_MET, false))
+
+    /**
+     * Goals whose next period starts when the goal is met (`period[type]` `untilMet`), and 1-day
+     * Number goals in total. Decides what the goal form offers and whether `period[type]` is sent.
+     */
+    val goalsUntilMet: StateFlow<Boolean> = _goalsUntilMet.asStateFlow()
+
     private val _firstDayOfWeek = MutableStateFlow(prefs.getInt(KEY_FIRST_DAY_OF_WEEK, -1).takeIf { it in 0..6 })
 
     /**
@@ -102,6 +110,7 @@ class ServerFeatures @Inject constructor(@ApplicationContext context: Context) {
         store(_numberTracks, KEY_NUMBER_TRACKS, numberTracksFlag(capability))
         store(_choiceTracks, KEY_CHOICE_TRACKS, choiceTracksFlag(capability))
         store(_goals, KEY_GOALS, goalsFlag(capability))
+        store(_goalsUntilMet, KEY_GOALS_UNTIL_MET, goalsUntilMetFlag(capability))
     }
 
     private fun store(flow: MutableStateFlow<Boolean>, key: String, value: Boolean) {
@@ -123,6 +132,7 @@ class ServerFeatures @Inject constructor(@ApplicationContext context: Context) {
         _numberTracks.value = false
         _choiceTracks.value = false
         _goals.value = false
+        _goalsUntilMet.value = false
         _firstDayOfWeek.value = null
     }
 
@@ -137,6 +147,7 @@ class ServerFeatures @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_NUMBER_TRACKS = "number_tracks"
         const val KEY_CHOICE_TRACKS = "choice_tracks"
         const val KEY_GOALS = "goals"
+        const val KEY_GOALS_UNTIL_MET = "goals_until_met"
         const val KEY_FIRST_DAY_OF_WEEK = "first_day_of_week"
     }
 }
@@ -171,3 +182,6 @@ internal fun choiceTracksFlag(capability: TickbuddyCapability?): Boolean =
 
 internal fun goalsFlag(capability: TickbuddyCapability?): Boolean =
     capability?.features?.get("goals") == true
+
+internal fun goalsUntilMetFlag(capability: TickbuddyCapability?): Boolean =
+    capability?.features?.get("goalsUntilMet") == true

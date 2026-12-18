@@ -4,7 +4,7 @@ import java.math.BigInteger
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-// Every word a goal shows: a Kotlin copy of Tickbuddy's `src/goals.ts` at v3.3.0, function for
+// Every word a goal shows: a Kotlin copy of Tickbuddy's `src/goals.ts` (with `untilMet`), function for
 // function where Tickdroid shows the text, with the web's names. Held to the shared fixture
 // `goal-texts.json` (GoalTextFixtureTest on the JVM, GoalTextIcuTest through the phone's ICU).
 // Pure: numbers and dates go through a [GoalFormat], the words are English as everywhere in
@@ -38,8 +38,14 @@ interface GoalFormat {
     /** A whole number, grouped: "1,204". */
     fun count(n: Long): String
 
-    /** A date with the given [parts], as `Intl` writes it with its first comma removed (as the web's `format`). */
+    /**
+     * A date with the given [parts], as the language writes it, without the comma right after the
+     * weekday (as the web's `format`): "Wed 16 Dec 2026", "Wed Dec 16, 2026". Any other comma stays.
+     */
     fun date(day: LocalDate, parts: DateParts): String
+
+    /** Whether the language writes the day before the month: "16 Dec", not "Dec 16". */
+    val dayBeforeMonth: Boolean
 }
 
 /** Where the form's sentence has an empty value. */
@@ -47,6 +53,8 @@ const val SENTENCE_GAP = "…"
 
 /** The most a Counter goal can ask (`TickService::MAX_VALUE`). */
 private const val MAX_COUNTER = 2_147_483_647L
+
+private const val NEW_PERIOD_TODAY = "The new goal's first period starts today."
 
 private val SHORT_DATE = DateParts(month = Width.Short, year = true)
 
@@ -73,12 +81,14 @@ class GoalText(private val format: GoalFormat) {
 
     /**
      * "Mon 7 to Wed 9 Dec", "Mon 30 Nov to Wed 2 Dec", "Wed 30 Dec 2026 to Fri 1 Jan 2027": a
-     * period's first and last day, the year only outside this one.
+     * period's first and last day, the year only outside this one. Within one month the first date
+     * leaves the month out only where the day comes first: "Mon Dec 7 to Wed Dec 9" in US English.
      */
     fun periodRangeText(from: LocalDate, to: LocalDate, today: LocalDate): String {
         val withYear = from.year != to.year || to.year != today.year
         val sameMonth = from.year == to.year && from.month == to.month
-        val start = DateParts(weekday = Width.Short, month = if (sameMonth) null else Width.Short, year = from.year != to.year)
+        val startMonth = if (sameMonth && format.dayBeforeMonth) null else Width.Short
+        val start = DateParts(weekday = Width.Short, month = startMonth, year = from.year != to.year)
         val end = DateParts(weekday = Width.Short, month = Width.Short, year = withYear)
         return "${format.date(from, start)} to ${format.date(to, end)}"
     }
@@ -88,28 +98,42 @@ class GoalText(private val format: GoalFormat) {
     /** "day", "week", "month"; plural "days", … */
     fun periodWord(unit: PeriodUnit, plural: Boolean): String = if (plural) "${unit.wire}s" else unit.wire
 
-    /** "per day", "per week", "per 2 weeks". */
-    fun perPeriod(period: GoalPeriod): String =
-        if (period.count == 1) "per ${period.unit.wire}" else "per ${period.count} ${period.unit.wire}s"
+    /** "per day", "per week", "per 2 weeks"; "within a week", "within 10 days" on an untilMet goal. */
+    fun perPeriod(period: GoalPeriod): String = when {
+        period.isUntilMet -> if (period.count == 1) "within a ${period.unit.wire}" else "within ${period.count} ${period.unit.wire}s"
+        period.count == 1 -> "per ${period.unit.wire}"
+        else -> "per ${period.count} ${period.unit.wire}s"
+    }
 
-    /** The open period: "today", "this week", "these 3 days", "these 2 weeks". */
+    /** The open period: "today", "this week", "these 3 days", "these 2 weeks"; "this period" on an untilMet goal. */
     fun periodSpan(period: GoalPeriod): String {
+        if (period.isUntilMet) return "this period"
         if (period.count > 1) return "these ${period.count} ${period.unit.wire}s"
         return if (period.unit == PeriodUnit.Day) "today" else "this ${period.unit.wire}"
     }
 
-    /** "these 3 days, ending Wednesday" for counts of 2 or more with the period's dates; [periodSpan] otherwise. */
+    /**
+     * "these 3 days, ending Wednesday" for counts of 2 or more with the period's dates;
+     * [periodSpan] otherwise, and on an untilMet goal, whose state names the expected day or the
+     * days overdue.
+     */
     private fun endingSpan(period: GoalPeriod, standing: GoalStanding, today: LocalDate): String {
         val span = periodSpan(period)
         val range = standing.period
-        if (period.count < 2 || range == null) return span
+        if (period.count < 2 || period.isUntilMet || range == null) return span
         return "$span, ending ${comingDayName(range.to, today)}"
     }
 
-    /** "3-week goal streak", "1-week goal break"; "6-week goal streak" for 3 periods of 2 weeks. Empty without one. */
+    /**
+     * "3-week goal streak", "1-week goal break"; "6-week goal streak" for 3 periods of 2 weeks;
+     * "3-period goal streak" on an untilMet goal, whose periods have no fixed length. Empty
+     * without one.
+     */
     fun goalStreakText(run: GoalRun?, period: GoalPeriod): String {
         if (run == null) return ""
-        return "${run.length * period.count}-${period.unit.wire} goal ${if (run.isStreak) "streak" else "break"}"
+        val length = if (period.isUntilMet) run.length else run.length * period.count
+        val word = if (period.isUntilMet) "period" else period.unit.wire
+        return "$length-$word goal ${if (run.isStreak) "streak" else "break"}"
     }
 
     // --- The sentence ---
@@ -133,7 +157,8 @@ class GoalText(private val format: GoalFormat) {
     /**
      * The goal in one sentence: "At least 3 times per week", "At most 15 per week", "At least
      * 100 km in total per month", "Between 70.0 and 72.0 kg on average per week", "0 times "Bad"
-     * per week". A Choice option's label is the track's current one.
+     * per week". An untilMet goal says "within": "Exactly 3 times within 10 days". A Choice
+     * option's label is the track's current one.
      */
     fun goalSentence(fields: GoalFields, track: Track): String {
         fun shown(value: Long) = SentenceValue(goalValueText(value, track), value)
@@ -141,20 +166,29 @@ class GoalText(private val format: GoalFormat) {
             comparison = fields.comparison,
             value = shown(fields.value),
             value2 = fields.value2?.let(::shown),
-            aggregate = fields.aggregate,
-            oneDay = fields.period.unit == PeriodUnit.Day && fields.period.count == 1,
+            aggregate = shownAggregate(fields.aggregate, fields.period),
             per = perPeriod(fields.period),
             options = fields.options,
             track = track,
         )
     }
 
+    /**
+     * The aggregate when the sentence names it: not where it can't be anything else (untilMet,
+     * always in total), nor for a 1-day average.
+     */
+    private fun shownAggregate(aggregate: Aggregate?, period: GoalPeriod): Aggregate? = when {
+        period.isUntilMet -> null
+        period.unit == PeriodUnit.Day && period.count == 1 && aggregate == Aggregate.Average -> null
+        else -> aggregate
+    }
+
     private fun sentenceOf(
         comparison: Comparison,
         value: SentenceValue,
         value2: SentenceValue?,
+        /** Null when the sentence leaves it out ([shownAggregate]). */
         aggregate: Aggregate?,
-        oneDay: Boolean,
         per: String,
         options: List<Int>?,
         track: Track,
@@ -171,7 +205,7 @@ class GoalText(private val format: GoalFormat) {
             if (track.type == TrackType.Choice && !options.isNullOrEmpty()) parts += optionsText(options, track)
         } else if (track.type == TrackType.Number) {
             if (!track.unit.isNullOrEmpty()) parts += track.unit
-            if (!oneDay && aggregate != null) parts += if (aggregate == Aggregate.Sum) "in total" else "on average"
+            if (aggregate != null) parts += if (aggregate == Aggregate.Sum) "in total" else "on average"
         }
         parts += per
         return parts.joinToString(" ")
@@ -185,6 +219,12 @@ class GoalText(private val format: GoalFormat) {
     }
 
     // --- How it stands (Today) ---
+
+    /** "3 days", "1 day", always in days: never turned into weeks or months. */
+    private fun daysText(days: Long): String = "${format.count(days)} ${if (days == 1L) "day" else "days"}"
+
+    /** "3 days overdue": the state of an overdue untilMet goal, and its line on Today. */
+    fun overdueText(standing: GoalStanding, today: LocalDate): String = "${daysText(daysOverdue(standing, today))} overdue"
 
     private fun lowerEnd(fields: GoalFields): Long? = if (fields.comparison == Comparison.AtMost) null else fields.value
 
@@ -201,12 +241,12 @@ class GoalText(private val format: GoalFormat) {
 
     /**
      * What's been done so far: "1 of 3 this week", "13 of at most 15 this week", "4 of 10 to 20
-     * these 3 months", "18 of 100 km this month", "71.4 kg on average this week". Empty once met,
-     * and for an average without entries.
+     * these 3 months", "18 of 100 km this month", "71.4 kg on average this week", "1 of 3 this
+     * period". Empty once met or reached late, and for an average without entries.
      */
     fun progressText(standing: GoalStanding, fields: GoalFields, track: Track, span: String = periodSpan(fields.period)): String {
         val progress = standing.progress
-        if (standing.state == GoalState.Met || progress == null) return ""
+        if (standing.state == GoalState.Met || standing.state == GoalState.ReachedLate || progress == null) return ""
         if (track.type == TrackType.Number && fields.aggregate == Aggregate.Average) {
             return "${amountText(progress, track)} on average $span"
         }
@@ -225,8 +265,8 @@ class GoalText(private val format: GoalFormat) {
      * the limit", "Needed today", "Met this week", "Can't be met this week" ("4 km below target" on
      * a Number goal), "On target", "At the limit", "1 over the limit" ("0.4 kg over the limit"),
      * "No entries yet this week"; a Number goal in progress against the goal (an average, or a
-     * total): "On target so far", "1.2 kg under so far", "0.6 kg over so far". Empty for a state
-     * this Tickdroid doesn't know.
+     * total): "On target so far", "1.2 kg under so far", "0.6 kg over so far". An untilMet goal
+     * has words of its own ([untilMetStateText]). Empty for a state this Tickdroid doesn't know.
      */
     fun stateText(
         standing: GoalStanding,
@@ -234,7 +274,7 @@ class GoalText(private val format: GoalFormat) {
         track: Track,
         today: LocalDate,
         span: String = periodSpan(fields.period),
-    ): String = when (standing.state) {
+    ): String = (if (fields.period.isUntilMet) untilMetStateText(standing, fields, track, today) else null) ?: when (standing.state) {
         GoalState.OnTrack -> {
             val remaining = standing.remaining ?: 0
             if (!saysBy(standing, fields)) {
@@ -264,14 +304,41 @@ class GoalText(private val format: GoalFormat) {
             }
         }
         GoalState.AtLimit -> if (fields.comparison == Comparison.Exactly) "On target" else "At the limit"
-        GoalState.OverLimit -> {
-            val over = standing.progress?.let { it - (upperEnd(fields) ?: 0) } ?: 0
-            "${amountText(over, track)} over the limit"
-        }
+        GoalState.OverLimit -> overText(standing, fields, track)
         GoalState.NoEntries -> "No entries yet $span"
         GoalState.InProgress -> averageHint(standing.progress, fields, track)
-        is GoalState.Unknown, null -> ""
+        // Only an untilMet goal has these two, worded above.
+        GoalState.Overdue, GoalState.ReachedLate, is GoalState.Unknown, null -> ""
     }
+
+    /** "1 over the limit", "0.4 kg over the limit": the progress past the upper end. */
+    private fun overText(standing: GoalStanding, fields: GoalFields, track: Track): String {
+        val over = standing.progress?.let { it - (upperEnd(fields) ?: 0) } ?: 0
+        return "${amountText(over, track)} over the limit"
+    }
+
+    /**
+     * An untilMet goal's states where its words differ, null where they don't ("2 more by
+     * Wednesday", "Needed today"): "Can't be met on time" (the period carries on), "3 days
+     * overdue", and, on the day the period closes, "Met today", "Reached today, on target",
+     * "Reached today, 1 over the limit" or "Reached today, 3 days late" (", 1 over the limit" past
+     * an "exactly" value).
+     */
+    private fun untilMetStateText(standing: GoalStanding, fields: GoalFields, track: Track, today: LocalDate): String? =
+        when (standing.state) {
+            GoalState.Met -> "Met today"
+            GoalState.CantBeMet -> "Can't be met on time"
+            GoalState.Overdue -> overdueText(standing, today)
+            GoalState.AtLimit -> "Reached today, on target"
+            GoalState.OverLimit -> "Reached today, ${overText(standing, fields, track)}"
+            GoalState.ReachedLate -> {
+                val late = "Reached today, ${daysText(daysOverdue(standing, today))} late"
+                val hi = upperEnd(fields)
+                val progress = standing.progress
+                if (hi != null && progress != null && progress > hi) "$late, ${overText(standing, fields, track)}" else late
+            }
+            else -> null
+        }
 
     /** A Number goal in progress so far against the goal (an average or a total), at the track's places. */
     private fun averageHint(progress: Long?, fields: GoalFields, track: Track): String {
@@ -297,7 +364,7 @@ class GoalText(private val format: GoalFormat) {
         val sentence: String,
         val progress: String,
         val state: String,
-        /** "Needed today" */
+        /** Needed today or overdue ([isNeededState]). */
         val needed: Boolean,
         val streak: String,
     ) {
@@ -317,7 +384,7 @@ class GoalText(private val format: GoalFormat) {
             sentence = goalSentence(fields, track),
             progress = progress,
             state = stateText(standing, fields, track, today, if (progress.isEmpty()) ending else plain),
-            needed = standing.state == GoalState.NeededToday,
+            needed = isNeededState(standing.state),
             streak = goalStreakText(standing.run, fields.period),
         )
     }
@@ -347,16 +414,30 @@ class GoalText(private val format: GoalFormat) {
 
     // --- The Goal screen ---
 
-    /** "Since 30 Nov 2026 · weeks start Monday": "weeks start …" only on weekly goals with a week start. */
+    /**
+     * "Since 30 Nov 2026 · weeks start Monday": "weeks start …" only on weekly goals that follow
+     * the calendar, with a week start.
+     */
     fun sinceText(since: LocalDate, period: GoalPeriod, firstDay: Int?): String {
         val text = "Since ${shortDate(since)}"
-        if (period.unit != PeriodUnit.Week || firstDay == null) return text
+        if (period.unit != PeriodUnit.Week || period.isUntilMet || firstDay == null) return text
         return "$text · weeks start ${weekdayName(firstDay)}"
     }
 
-    /** "This period: Mon 7 to Wed 9 Dec" for counts of 2 or more; empty otherwise. */
+    /**
+     * "This period: Mon 7 to Wed 9 Dec" for counts of 2 or more; empty otherwise. An untilMet goal
+     * always says it, as its dates move: "This period: from Fri 11 Dec, expected by Sun 20 Dec".
+     */
     fun thisPeriodText(period: GoalPeriod, current: PeriodRange?, today: LocalDate): String {
-        if (period.count < 2 || current == null) return ""
+        if (current == null) return ""
+        if (period.isUntilMet) {
+            // The year only where periodRangeText shows it
+            val crosses = current.from.year != current.to.year
+            fun day(date: LocalDate, year: Boolean) = format.date(date, DateParts(weekday = Width.Short, month = Width.Short, year = year))
+            return "This period: from ${day(current.from, crosses)}, " +
+                "expected by ${day(current.to, crosses || current.to.year != today.year)}"
+        }
+        if (period.count < 2) return ""
         return "This period: ${periodRangeText(current.from, current.to, today)}"
     }
 
@@ -378,11 +459,25 @@ class GoalText(private val format: GoalFormat) {
         return "$met of $evaluated ${periodsWord(period)} met"
     }
 
-    /** "weeks", "days", "months"; "periods" for counts above 1. */
-    private fun periodsWord(period: GoalPeriod) = if (period.count > 1) "periods" else periodWord(period.unit, true)
+    /** "weeks", "days", "months"; "periods" for counts above 1 and on an untilMet goal. */
+    private fun periodsWord(period: GoalPeriod) =
+        if (period.count > 1 || period.isUntilMet) "periods" else periodWord(period.unit, true)
 
-    /** The hint under Start date: where counting really starts. */
+    /**
+     * The hint under Start date: where counting really starts, and, on an untilMet goal, when the
+     * first period is expected to be met.
+     */
     fun startDateHint(date: LocalDate, period: GoalPeriod, today: LocalDate, firstDay: Int): String {
+        if (period.isUntilMet) {
+            val expected = shortWeekdayDate(untilMetExpectedEnd(date, period))
+            val next = "Each next period starts the day after the goal is met."
+            return if (date == today) {
+                "The first period starts today and is expected to be met by $expected. $next"
+            } else {
+                "The first period starts on ${shortWeekdayDate(date)}, expected to be met by $expected. $next " +
+                    "Ticks from then on are included, so past periods get results and a goal streak."
+            }
+        }
         val first = periodOf(date, period, date, firstDay)
         val several = period.count > 1
         val ticks = "Ticks from then on are included, so past"
@@ -420,9 +515,14 @@ class GoalText(private val format: GoalFormat) {
         }
     }
 
-    /** "New goal from this week", "… this month", "… these 2 weeks"; "… today" on every day period. */
-    fun newGoalOptionLabel(period: GoalPeriod): String =
-        "New goal from ${if (period.unit == PeriodUnit.Day) "today" else periodSpan(period)}"
+    /**
+     * "New goal from this week", "… this month", "… these 2 weeks"; "… today" on every day period,
+     * and whenever the [old] or the new goal is untilMet.
+     */
+    fun newGoalOptionLabel(period: GoalPeriod, old: GoalPeriod): String {
+        val today = period.unit == PeriodUnit.Day || period.isUntilMet || old.isUntilMet
+        return "New goal from ${if (today) "today" else periodSpan(period)}"
+    }
 
     /** "The week from 30 Nov 2026", "December 2026", "Today", "The 3 days from …". */
     private fun periodName(period: GoalPeriod, from: LocalDate, today: LocalDate): String = when (period.unit) {
@@ -439,11 +539,33 @@ class GoalText(private val format: GoalFormat) {
 
     /**
      * The line under "New goal from this period": which results stay, which period is cut short,
-     * which is the new goal's first.
+     * which is the new goal's first. An untilMet version's open period comes from its [standing]:
+     * only the server knows where it started.
      */
-    fun newGoalOptionText(oldPeriod: GoalPeriod, oldSince: LocalDate, next: GoalPeriod, today: LocalDate, firstDay: Int): String {
+    fun newGoalOptionText(
+        oldPeriod: GoalPeriod,
+        oldSince: LocalDate,
+        next: GoalPeriod,
+        today: LocalDate,
+        firstDay: Int,
+        standing: GoalStanding?,
+    ): String {
+        val newFrom = if (next.isUntilMet) today else periodOf(today, next, today, firstDay).from
+        val reset = if (samePeriod(oldPeriod, next)) emptyList() else listOf("The goal streak is reset, as the period changes.")
+        if (oldPeriod.isUntilMet) {
+            val from = standing?.period?.from ?: today
+            val parts = mutableListOf("Periods up to ${shortDate(from.minusDays(1))} keep their results.")
+            if (from.isBefore(today)) {
+                // "today" only while the standing is today's
+                val closed = standing?.takeIf { it.asOf == today }?.state?.let(::closedTodayWord)
+                parts += "The period from ${shortDate(from)} isn't evaluated" +
+                    (if (closed != null) ", though it was $closed today" else "") + "."
+            }
+            // A new calendar week or month counts from its own first day, so only the others start today
+            parts += if (newFrom == today) NEW_PERIOD_TODAY else newPeriodText(next, newFrom, today)
+            return (parts + reset).joinToString(" ")
+        }
         val old = periodOf(today, oldPeriod, oldSince, firstDay)
-        val new = periodOf(today, next, today, firstDay)
         val lastKept = old.from.minusDays(1)
         val kept = if (oldPeriod.unit == PeriodUnit.Month) {
             "Months up to ${monthYear(lastKept)}"
@@ -451,20 +573,31 @@ class GoalText(private val format: GoalFormat) {
             "${capitalise(periodWord(oldPeriod.unit, true))} up to ${shortDate(lastKept)}"
         }
         val keep = "$kept keep their results."
-        val continues = samePeriod(oldPeriod, next) && old.from == new.from
+        val continues = samePeriod(oldPeriod, next) && old.from == newFrom
         if (continues && next.unit != PeriodUnit.Day) {
             val span = capitalise(periodSpan(next))
-            return "$keep $span, from ${shortDate(new.from)}, ${if (next.count > 1) "are" else "is"} evaluated with the new goal."
+            return "$keep $span, from ${shortDate(newFrom)}, ${if (next.count > 1) "are" else "is"} evaluated with the new goal."
         }
         // The old period holding today is cut short, unless it starts today
         val parts = mutableListOf(keep)
         if (!continues && old.from.isBefore(today)) {
             parts += "${periodName(oldPeriod, old.from, today)} ${if (oldPeriod.count > 1) "aren't" else "isn't"} evaluated."
         }
-        val from = if (next.unit == PeriodUnit.Month) ", from ${shortDate(new.from)}" else ""
-        parts += "${periodName(next, new.from, today)} ${if (next.count > 1) "are" else "is"} evaluated with the new goal$from."
-        if (!samePeriod(oldPeriod, next)) parts += "The goal streak is reset, as the period changes."
-        return parts.joinToString(" ")
+        parts += if (next.isUntilMet) NEW_PERIOD_TODAY else newPeriodText(next, newFrom, today)
+        return (parts + reset).joinToString(" ")
+    }
+
+    /** "The week from 30 Nov 2026 is evaluated with the new goal.", for a [next] that isn't untilMet. */
+    private fun newPeriodText(next: GoalPeriod, from: LocalDate, today: LocalDate): String {
+        val fromText = if (next.unit == PeriodUnit.Month) ", from ${shortDate(from)}" else ""
+        return "${periodName(next, from, today)} ${if (next.count > 1) "are" else "is"} evaluated with the new goal$fromText."
+    }
+
+    /** An untilMet period that closed today, in a word: sure to be met, or only reached. Null while open. */
+    private fun closedTodayWord(state: GoalState): String? = when (state) {
+        GoalState.Met, GoalState.AtLimit -> "met"
+        GoalState.OverLimit, GoalState.ReachedLate -> "reached"
+        else -> null
     }
 
     /**
@@ -472,7 +605,7 @@ class GoalText(private val format: GoalFormat) {
      * week isn't evaluated. You can set a new goal at any time."
      */
     fun endGoalText(period: GoalPeriod): String {
-        val verb = if (period.count > 1) "aren't" else "isn't"
+        val verb = if (period.count > 1 && !period.isUntilMet) "aren't" else "isn't"
         return "This ends the goal today. Earlier ${periodsWord(period)} keep their results; " +
             "${periodSpan(period)} $verb evaluated. You can set a new goal at any time."
     }
@@ -506,24 +639,29 @@ class GoalText(private val format: GoalFormat) {
             return if (number != null) SentenceValue(goalValueText(number, track), number) else SentenceValue(trimmed, null)
         }
         val count = draft.count.trim()
-        val per = if (count.isNotEmpty() && count.all(Char::isAsciiDigit) && count.toIntOrNull() != null) {
-            perPeriod(GoalPeriod.of(draft.unit, count.toInt()))
+        val period = count.takeIf { it.all(Char::isAsciiDigit) }?.toIntOrNull()?.let(draft::periodFor)
+        val per = if (period != null) {
+            perPeriod(period)
         } else {
-            "per ${count.ifEmpty { SENTENCE_GAP }} ${draft.unit.wire}s"
+            "${if (draft.untilMet) "within" else "per"} ${count.ifEmpty { SENTENCE_GAP }} ${draft.unit.wire}s"
         }
+        val aggregate = if (track.type == TrackType.Number) draft.shownAggregate else null
         return sentenceOf(
             comparison = draft.comparison,
-            value = typed(draft.value),
+            value = typed(draft.shownValue(track)),
             value2 = if (draft.comparison == Comparison.Between) typed(draft.value2) else null,
-            aggregate = if (track.type == TrackType.Number) draft.aggregate else null,
-            oneDay = draft.unit == PeriodUnit.Day && count == "1",
+            // While Every has no number, only untilMet is known to leave it out
+            aggregate = if (period != null) shownAggregate(aggregate, period) else aggregate.takeUnless { draft.untilMet },
             per = per,
             options = if (track.type == TrackType.Choice) draft.options.sorted() else null,
             track = track,
         )
     }
 
-    /** The form's starting values: from [fields] (values as typed, no grouping), else At least, every 1 week, In total. */
+    /**
+     * The form's starting values: from [fields] (values as typed, no grouping), else At least,
+     * every 1 week, In total (On average while every 1 day), on a fixed schedule.
+     */
     fun draftFrom(fields: GoalFields?, track: Track, editable: (milli: Long, places: Int) -> String): GoalDraft {
         if (fields == null) return GoalDraft()
         fun plain(v: Long) = if (track.type == TrackType.Number) editable(v, track.places) else v.toString()
@@ -532,8 +670,11 @@ class GoalText(private val format: GoalFormat) {
             value = plain(fields.value),
             value2 = fields.value2?.let(::plain) ?: "",
             aggregate = fields.aggregate ?: Aggregate.Sum,
+            oneDayAggregate = fields.aggregate?.takeIf { fields.period.unit == PeriodUnit.Day && fields.period.count == 1 }
+                ?: Aggregate.Average,
             unit = fields.period.unit,
             count = fields.period.count.toString(),
+            untilMet = fields.period.isUntilMet,
             options = fields.options,
         )
     }
@@ -547,12 +688,50 @@ data class GoalDraft(
     val value: String = "",
     val value2: String = "",
     val aggregate: Aggregate = Aggregate.Sum,
+    /** Every 1 day on a fixed schedule: its own choice, as it starts as an average. */
+    val oneDayAggregate: Aggregate = Aggregate.Average,
     val unit: PeriodUnit = PeriodUnit.Week,
     val count: String = "1",
+    /** Next period starts: "When the goal is met", else "On a fixed schedule". */
+    val untilMet: Boolean = false,
     val options: List<Int> = emptyList(),
-)
+) {
+    /** Whether the form says every 1 day (Every also takes 2 to 99 days). */
+    val isOneDay: Boolean get() = unit == PeriodUnit.Day && count.trim() == "1"
 
-enum class GoalDraftField { Value, Value2, Count, Options }
+    /** Whether "When the goal is met" can be chosen: only At least and Exactly can be reached. */
+    val canWait: Boolean get() = comparison == Comparison.AtLeast || comparison == Comparison.Exactly
+
+    /**
+     * A Number goal's aggregate as the form shows it: every 1 day on a fixed schedule has its own,
+     * so typing "1" on the way to "10" keeps the other.
+     */
+    val shownAggregate: Aggregate get() = if (isOneDay && !untilMet) oneDayAggregate else aggregate
+
+    /** Whether Times can only be 1: a day ticked within a day. */
+    fun timesFixed(track: Track): Boolean =
+        untilMet && isOneDay && (track.type == TrackType.YesNo || track.type == TrackType.Choice)
+
+    /** Times or Value as the form shows it. */
+    fun shownValue(track: Track): String = if (timesFixed(track)) "1" else value
+
+    /** A comparison chosen: At most and Between switch Next period starts back to the fixed schedule. */
+    fun withComparison(comparison: Comparison): GoalDraft =
+        copy(comparison = comparison).let { if (it.canWait) it else it.copy(untilMet = false) }
+
+    fun withAggregate(aggregate: Aggregate): GoalDraft =
+        if (isOneDay) copy(oneDayAggregate = aggregate) else copy(aggregate = aggregate)
+
+    /** Next period starts chosen: a goal that waits until it's met is always in total. */
+    fun withUntilMet(untilMet: Boolean): GoalDraft =
+        copy(untilMet = untilMet, aggregate = if (untilMet) Aggregate.Sum else aggregate)
+
+    /** The period for Every [count]: untilMet as chosen, otherwise the type the server picks. */
+    internal fun periodFor(count: Int): GoalPeriod =
+        if (untilMet) GoalPeriod(PeriodType.UntilMet, unit, count) else GoalPeriod.of(unit, count)
+}
+
+enum class GoalDraftField { Comparison, Aggregate, Value, Value2, Count, Options }
 
 /** The goal when every field reads, else a message per wrong field (the first of each). */
 data class DraftResult(val fields: GoalFields?, val errors: Map<GoalDraftField, String>)
@@ -562,14 +741,14 @@ data class DraftResult(val fields: GoalFields?, val errors: Map<GoalDraftField, 
  * Choice. Save waits for them; anything else is checked on Save ([readDraft]).
  */
 fun draftMissing(draft: GoalDraft, track: Track): Boolean =
-    draft.value.isBlank() ||
+    draft.shownValue(track).isBlank() ||
         (draft.comparison == Comparison.Between && draft.value2.isBlank()) ||
         (track.type == TrackType.Choice && draft.options.isEmpty())
 
 /** The form's period while its Every is valid, for the hints; null otherwise. */
 fun draftPeriod(draft: GoalDraft): GoalPeriod? {
     val count = wholeNumber(draft.count) ?: return null
-    return if (count in BigInteger.ONE..BigInteger.valueOf(MAX_PERIOD_COUNT.toLong())) GoalPeriod.of(draft.unit, count.toInt()) else null
+    return if (count in BigInteger.ONE..BigInteger.valueOf(MAX_PERIOD_COUNT.toLong())) draft.periodFor(count.toInt()) else null
 }
 
 /**
@@ -581,7 +760,16 @@ fun readDraft(draft: GoalDraft, track: Track): DraftResult {
     val errors = linkedMapOf<GoalDraftField, String>()
     val count = wholeNumber(draft.count)?.takeIf { it in BigInteger.ONE..BigInteger.valueOf(MAX_PERIOD_COUNT.toLong()) }?.toInt()
     if (count == null) errors[GoalDraftField.Count] = "Periods can be 1 to $MAX_PERIOD_COUNT days, weeks or months"
-    val period = GoalPeriod.of(draft.unit, count ?: 1)
+    val period = draft.periodFor(count ?: 1)
+
+    // The form's own rules keep these two from happening; the server checks them too
+    if (draft.untilMet && !draft.canWait) {
+        errors[GoalDraftField.Comparison] = "A goal whose next period starts when it's met takes at least or exactly"
+    }
+    val aggregate = if (track.type == TrackType.Number) draft.shownAggregate else null
+    if (draft.untilMet && aggregate == Aggregate.Average) {
+        errors[GoalDraftField.Aggregate] = "A goal whose next period starts when it's met is always in total"
+    }
 
     if (track.type == TrackType.Choice && draft.options.isEmpty()) errors[GoalDraftField.Options] = "Choice goals need at least one option"
 
@@ -623,7 +811,7 @@ fun readDraft(draft: GoalDraft, track: Track): DraftResult {
         return number.toLong() to null
     }
 
-    val (first, firstError) = read(draft.value)
+    val (first, firstError) = read(draft.shownValue(track))
     var value = 0L
     if (firstError != null) {
         errors[GoalDraftField.Value] = firstError
@@ -631,6 +819,8 @@ fun readDraft(draft: GoalDraft, track: Track): DraftResult {
         value = first!!
         if (draft.comparison == Comparison.AtLeast && track.type != TrackType.Number && value < 1) {
             errors[GoalDraftField.Value] = "At least starts at 1"
+        } else if (draft.untilMet && value <= 0) {
+            errors[GoalDraftField.Value] = "A goal whose next period starts when it's met needs a value above 0"
         }
     }
     var value2: Long? = null
@@ -651,14 +841,12 @@ fun readDraft(draft: GoalDraft, track: Track): DraftResult {
     }
 
     if (errors.isNotEmpty()) return DraftResult(null, errors)
-    val number = track.type == TrackType.Number
     return DraftResult(
         GoalFields(
             comparison = draft.comparison,
             value = value,
             value2 = value2,
-            // Every 1 day is always an average
-            aggregate = if (number) (if (period.unit == PeriodUnit.Day && period.count == 1) Aggregate.Average else draft.aggregate) else null,
+            aggregate = aggregate,
             period = period,
             options = if (track.type == TrackType.Choice) draft.options.distinct().sorted() else emptyList(),
         ),
@@ -675,6 +863,15 @@ fun sameGoal(a: GoalFields, b: GoalFields, track: Track): Boolean =
         samePeriod(a.period, b.period) &&
         a.options == b.options
 
+// --- How it stands ---
+
+/** Whether the goal asks for a tick today: needed today, or overdue. */
+fun isNeededState(state: GoalState?): Boolean = state == GoalState.NeededToday || state == GoalState.Overdue
+
+/** The days since an untilMet period's expected last day: how long it is overdue, or how late it was reached today. */
+fun daysOverdue(standing: GoalStanding, today: LocalDate): Long =
+    standing.period?.let { ChronoUnit.DAYS.between(it.to, today) } ?: 0
+
 // --- Periods (the form's hints only) ---
 
 /** The first day of the week holding [day], weeks starting on [firstDay] (0 Sunday to 6). */
@@ -686,7 +883,8 @@ fun weekStartOf(day: LocalDate, firstDay: Int): LocalDate {
 /**
  * The period holding [day] for a goal anchored on [since]: the block of N days counted from
  * [since] itself, or of N weeks or months counted from the week or month holding [since]. The
- * web's copy of the server's rule, for the form's hints only.
+ * web's copy of the server's rule, for the form's hints only. Not for an untilMet goal, whose
+ * periods follow from its ticks: only the stats know them.
  */
 fun periodOf(day: LocalDate, period: GoalPeriod, since: LocalDate, firstDay: Int): PeriodRange = when (period.unit) {
     PeriodUnit.Day -> {
@@ -712,10 +910,36 @@ fun periodOf(day: LocalDate, period: GoalPeriod, since: LocalDate, firstDay: Int
 
 /**
  * Whether a version has a finished period as of [today]: its period holding today isn't its
- * first. Only then does Change goal offer "New goal from this period"; before, Save fixes it.
+ * first. Only then does Change goal offer "New goal from this period"; before, Save fixes it. An
+ * untilMet version's periods follow from its ticks, so there its counts ([result]) say whether one
+ * has a result.
  */
-fun hasFinishedPeriod(period: GoalPeriod, since: LocalDate, today: LocalDate, firstDay: Int): Boolean =
-    periodOf(today, period, since, firstDay).from.isAfter(periodOf(since, period, since, firstDay).from)
+fun hasFinishedPeriod(period: GoalPeriod, since: LocalDate, today: LocalDate, firstDay: Int, result: GoalVersionResult?): Boolean =
+    if (period.isUntilMet) {
+        (result?.periodsEvaluated ?: 0) > 0
+    } else {
+        periodOf(today, period, since, firstDay).from.isAfter(periodOf(since, period, since, firstDay).from)
+    }
+
+/**
+ * The day an untilMet period starting on [start] is expected to be met by: N days, 7 × N days or N
+ * months from it. Months end the day before the same date, or on the month's last day when the
+ * period starts on one or that month has no such date (28 Jan to 27 Feb, 31 Jan to 28 Feb, 28 Feb
+ * to 31 Mar): the server's `GoalEvaluator::monthPeriodLastDay`, for the form's hint only.
+ */
+fun untilMetExpectedEnd(start: LocalDate, period: GoalPeriod): LocalDate = when (period.unit) {
+    PeriodUnit.Day -> start.plusDays(period.count - 1L)
+    PeriodUnit.Week -> start.plusDays(7L * period.count - 1)
+    PeriodUnit.Month -> {
+        val sameDay = start.plusMonths(period.count.toLong()) // clamped to the month's last day
+        val startsOnMonthEnd = start.dayOfMonth == start.lengthOfMonth()
+        when {
+            startsOnMonthEnd -> sameDay.withDayOfMonth(sameDay.lengthOfMonth())
+            sameDay.dayOfMonth < start.dayOfMonth -> sameDay
+            else -> sameDay.minusDays(1)
+        }
+    }
+}
 
 private fun wholeNumber(text: String): BigInteger? =
     text.trim().takeIf { it.isNotEmpty() && it.all(Char::isAsciiDigit) }?.toBigInteger()

@@ -64,4 +64,11 @@ class ServerFeaturesTest {
         assertFalse(goalsFlag(TickbuddyCapability(version = "3.2.0", features = mapOf("stats" to true))))
         assertFalse(goalsFlag(TickbuddyCapability(features = mapOf("goals" to false))))
     }
+
+    @Test fun `the goalsUntilMet flag is true only when the flag is true`() {
+        assertTrue(goalsUntilMetFlag(TickbuddyCapability(features = mapOf("goals" to true, "goalsUntilMet" to true))))
+        assertFalse(goalsUntilMetFlag(null))
+        assertFalse(goalsUntilMetFlag(TickbuddyCapability(version = "3.3.1", features = mapOf("goals" to true))))
+        assertFalse(goalsUntilMetFlag(TickbuddyCapability(features = mapOf("goalsUntilMet" to false))))
+    }
 }

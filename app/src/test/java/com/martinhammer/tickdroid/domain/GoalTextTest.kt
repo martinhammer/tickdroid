@@ -115,11 +115,11 @@ class GoalTextTest {
     }
 
     @Test fun `New goal from this period - labels and lines`() {
-        assertEquals("New goal from this week", text.newGoalOptionLabel(WEEK))
-        assertEquals("New goal from this month", text.newGoalOptionLabel(period(PeriodUnit.Month, 1)))
-        assertEquals("New goal from today", text.newGoalOptionLabel(period(PeriodUnit.Day, 1)))
-        assertEquals("New goal from these 2 weeks", text.newGoalOptionLabel(period(PeriodUnit.Week, 2)))
-        assertEquals("New goal from today", text.newGoalOptionLabel(period(PeriodUnit.Day, 3)))
+        assertEquals("New goal from this week", text.newGoalOptionLabel(WEEK, WEEK))
+        assertEquals("New goal from this month", text.newGoalOptionLabel(period(PeriodUnit.Month, 1), WEEK))
+        assertEquals("New goal from today", text.newGoalOptionLabel(period(PeriodUnit.Day, 1), WEEK))
+        assertEquals("New goal from these 2 weeks", text.newGoalOptionLabel(period(PeriodUnit.Week, 2), WEEK))
+        assertEquals("New goal from today", text.newGoalOptionLabel(period(PeriodUnit.Day, 3), WEEK))
 
         val today = d("2026-12-02")
         val oct5 = d("2026-10-05")
@@ -136,7 +136,7 @@ class GoalTextTest {
             listOf(WEEK, oct5, period(PeriodUnit.Week, 2), "Weeks up to 29 Nov 2026 keep their results. The week from 30 Nov 2026 isn't evaluated. The 2 weeks from 30 Nov 2026 are evaluated with the new goal. The goal streak is reset, as the period changes."),
             listOf(period(PeriodUnit.Week, 2), d("2026-11-16"), period(PeriodUnit.Week, 2), "Weeks up to 29 Nov 2026 keep their results. These 2 weeks, from 30 Nov 2026, are evaluated with the new goal."),
         ).forEachIndexed { i, (old, since, next, expected) ->
-            assertEquals("variant $i", expected, text.newGoalOptionText(old as GoalPeriod, since as java.time.LocalDate, next as GoalPeriod, today, MONDAY))
+            assertEquals("variant $i", expected, text.newGoalOptionText(old as GoalPeriod, since as java.time.LocalDate, next as GoalPeriod, today, MONDAY, null))
         }
 
         val dec7 = d("2026-12-07")
@@ -148,7 +148,7 @@ class GoalTextTest {
             listOf(threeDays, d("2026-11-30"), WEEK, "Days up to 5 Dec 2026 keep their results. The 3 days from 6 Dec 2026 aren't evaluated. The week from 7 Dec 2026 is evaluated with the new goal. The goal streak is reset, as the period changes."),
             listOf(WEEK, d("2026-11-25"), threeDays, "Weeks up to 6 Dec 2026 keep their results. The 3 days from 7 Dec 2026 are evaluated with the new goal. The goal streak is reset, as the period changes."),
         ).forEachIndexed { i, (old, since, next, expected) ->
-            assertEquals("N days $i", expected, text.newGoalOptionText(old as GoalPeriod, since as java.time.LocalDate, next as GoalPeriod, dec7, MONDAY))
+            assertEquals("N days $i", expected, text.newGoalOptionText(old as GoalPeriod, since as java.time.LocalDate, next as GoalPeriod, dec7, MONDAY, null))
         }
     }
 
@@ -195,5 +195,128 @@ class GoalTextTest {
         val fields = goal(Comparison.AtMost, 15)
         assertEquals("Goal: at most 15 per week, 2 under the limit", text.goalLabel(standing, fields, counterTrack, d("2026-12-05")))
         assertEquals("Goal: at most 15 per week", text.goalLabel(standing, fields, counterTrack, d("2026-12-05"), state = ""))
+    }
+
+    // --- Goals that wait until they're met: 11 Dec 2026 is a Friday, 16 Dec a Wednesday ---
+
+    private val ten = untilMet(PeriodUnit.Day, 10)
+    private val oneWeek = untilMet(PeriodUnit.Week, 1)
+    private val dec16 = d("2026-12-16")
+
+    private fun open(from: String, to: String, state: GoalState? = null, asOf: java.time.LocalDate = dec16) = GoalStanding(
+        12, asOf, 41, PeriodRange(d(from), d(to)), 0, state, 1, 0, null, 0, 0, null, null,
+    )
+
+    @Test fun `untilMet - the day a period is expected to be met by`() {
+        listOf(
+            Triple("2027-01-28", 1, "2027-02-27"),
+            Triple("2027-01-29", 1, "2027-02-28"),
+            Triple("2027-01-30", 1, "2027-02-28"),
+            Triple("2027-01-31", 1, "2027-02-28"),
+            Triple("2027-02-01", 1, "2027-02-28"),
+            Triple("2027-02-28", 1, "2027-03-31"),
+            Triple("2028-01-29", 1, "2028-02-28"),
+            Triple("2028-01-30", 1, "2028-02-29"),
+            Triple("2028-02-28", 1, "2028-03-27"),
+            Triple("2028-02-29", 1, "2028-03-31"),
+            Triple("2027-04-30", 1, "2027-05-31"),
+            Triple("2027-03-31", 2, "2027-05-31"),
+            Triple("2028-02-29", 12, "2029-02-28"),
+            Triple("2027-02-28", 12, "2028-02-29"),
+            Triple("2028-01-31", 1, "2028-02-29"),
+            Triple("2026-12-01", 1, "2026-12-31"),
+            Triple("2026-12-15", 1, "2027-01-14"),
+            Triple("2026-12-31", 2, "2027-02-28"),
+        ).forEach { (start, count, last) ->
+            assertEquals("$count from $start", d(last), untilMetExpectedEnd(d(start), untilMet(PeriodUnit.Month, count)))
+        }
+        assertEquals(d("2026-12-20"), untilMetExpectedEnd(d("2026-12-11"), ten))
+        assertEquals("2 weeks from a Thursday", d("2026-12-16"), untilMetExpectedEnd(d("2026-12-03"), untilMet(PeriodUnit.Week, 2)))
+    }
+
+    @Test fun `untilMet - overdue needs a tick, its days counted from the expected day`() {
+        val overdue = open("2026-12-04", "2026-12-13", GoalState.Overdue)
+        assertEquals(3L, daysOverdue(overdue, dec16))
+        assertEquals("3 days overdue", text.overdueText(overdue, dec16))
+        assertEquals("1 day overdue", text.overdueText(overdue, d("2026-12-14")))
+        val fields = goal(value = 1, period = ten)
+        assertEquals(true, text.goalLineParts(overdue, fields, yesNoTrack, dec16).needed)
+        assertEquals("Goal: at least 1 time within 10 days, 3 days overdue", text.goalLabel(overdue, fields, yesNoTrack, dec16))
+        assertEquals(listOf(true, true, false, false), listOf(GoalState.NeededToday, GoalState.Overdue, GoalState.ReachedLate, null).map(::isNeededState))
+    }
+
+    @Test fun `untilMet - the Goal screen's lines`() {
+        assertEquals("Since 30 Nov 2026", text.sinceText(d("2026-11-30"), oneWeek, MONDAY))
+        assertEquals(
+            "This period: from Fri 11 Dec, expected by Sun 20 Dec",
+            text.thisPeriodText(ten, PeriodRange(d("2026-12-11"), d("2026-12-20")), dec16),
+        )
+        assertEquals(
+            "This period: from Mon 28 Dec 2026, expected by Sun 3 Jan 2027",
+            text.thisPeriodText(oneWeek, PeriodRange(d("2026-12-28"), d("2027-01-03")), dec16),
+        )
+        assertEquals("", text.thisPeriodText(ten, null, dec16))
+        assertEquals("5 of 7 periods met", text.versionResultText(GoalVersionResult(5, 7), oneWeek))
+        assertEquals("3-period goal streak", text.goalStreakText(GoalRun(true, 3), ten))
+    }
+
+    @Test fun `untilMet - the confirms say periods`() {
+        assertEquals(
+            "This ends the goal today. Earlier periods keep their results; this period isn't evaluated. You can set a new goal at any time.",
+            text.endGoalText(ten),
+        )
+        assertEquals(true, "its results, periods met and goal streaks" in text.deleteGoalText(oneWeek))
+        assertEquals(true, "Those periods will have no goal." in text.deleteVersionText(d("2026-10-05"), d("2026-11-30"), oneWeek))
+    }
+
+    @Test fun `untilMet - start date hints`() {
+        val next = "Each next period starts the day after the goal is met."
+        assertEquals(
+            "The first period starts today and is expected to be met by Sun 20 Dec 2026. $next",
+            text.startDateHint(d("2026-12-11"), ten, d("2026-12-11"), MONDAY),
+        )
+        assertEquals(
+            "The first period starts on Tue 1 Dec 2026, expected to be met by Thu 10 Dec 2026. $next " +
+                "Ticks from then on are included, so past periods get results and a goal streak.",
+            text.startDateHint(d("2026-12-01"), ten, d("2026-12-11"), MONDAY),
+        )
+        assertEquals(
+            "The first period starts today and is expected to be met by Sun 28 Feb 2027. $next",
+            text.startDateHint(d("2027-01-31"), untilMet(PeriodUnit.Month, 1), d("2027-01-31"), MONDAY),
+        )
+    }
+
+    @Test fun `untilMet - New goal from today, whichever of the two waits`() {
+        assertEquals("New goal from today", text.newGoalOptionLabel(oneWeek, WEEK))
+        assertEquals("New goal from today", text.newGoalOptionLabel(WEEK, oneWeek))
+
+        val since = d("2026-11-30")
+        val keeps = "Periods up to 10 Dec 2026 keep their results."
+        val cut = "The period from 11 Dec 2026 isn't evaluated"
+        val starts = "The new goal's first period starts today."
+        val reset = "The goal streak is reset, as the period changes."
+        fun line(old: GoalPeriod, next: GoalPeriod, standing: GoalStanding?) =
+            text.newGoalOptionText(old, since, next, dec16, MONDAY, standing)
+        fun at(state: GoalState?) = open("2026-12-11", "2026-12-20", state)
+        assertEquals("$keeps $cut. $starts", line(ten, ten, at(GoalState.Overdue)))
+        assertEquals("$keeps $cut. $starts $reset", line(ten, oneWeek, at(GoalState.OnTrack)))
+        assertEquals("$keeps $cut. $starts $reset", line(ten, period(PeriodUnit.Day, 10), at(GoalState.OnTrack)))
+        assertEquals("$keeps $cut, though it was met today. $starts", line(ten, ten, at(GoalState.Met)))
+        assertEquals("$keeps $cut, though it was met today. $starts", line(ten, ten, at(GoalState.AtLimit)))
+        assertEquals("$keeps $cut, though it was reached today. $starts", line(ten, ten, at(GoalState.ReachedLate)))
+        assertEquals("$keeps $cut, though it was reached today. $starts", line(ten, ten, at(GoalState.OverLimit)))
+        // Read yesterday, "met today" was said of yesterday.
+        assertEquals("$keeps $cut. $starts", line(ten, ten, open("2026-12-11", "2026-12-20", GoalState.Met, asOf = d("2026-12-15"))))
+        assertEquals("Periods up to 15 Dec 2026 keep their results. $starts", line(ten, ten, open("2026-12-16", "2026-12-25", GoalState.OnTrack)))
+        // A calendar week counts from its own first day, not from today.
+        assertEquals("$keeps $cut. The week from 14 Dec 2026 is evaluated with the new goal. $reset", line(ten, WEEK, at(GoalState.OnTrack)))
+        assertEquals(
+            "Weeks up to 13 Dec 2026 keep their results. The week from 14 Dec 2026 isn't evaluated. $starts $reset",
+            line(WEEK, ten, at(GoalState.OnTrack)),
+        )
+        assertEquals(
+            "Days up to 15 Dec 2026 keep their results. $starts $reset",
+            line(period(PeriodUnit.Day, 1), untilMet(PeriodUnit.Day, 1), at(GoalState.OnTrack)),
+        )
     }
 }

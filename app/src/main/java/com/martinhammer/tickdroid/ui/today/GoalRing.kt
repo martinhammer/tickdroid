@@ -158,10 +158,10 @@ internal fun GoalBadge(
 
     val parts = goalText.goalLineParts(model.shownStanding, model.fields, track, today)
     // Row 5: while the phone has entries the server hasn't counted, its total and no state.
-    val state = if (model.differsFromServer) "" else parts.state
+    val state = if (model.leavesOutState) "" else parts.state
     val body = listOf(parts.progress, state).filter { it.isNotEmpty() }.joinToString(" · ")
     val label = "${track.name}. " +
-        goalText.goalLabel(model.shownStanding, model.fields, track, today, state = if (model.differsFromServer) "" else null)
+        goalText.goalLabel(model.shownStanding, model.fields, track, today, state = if (model.leavesOutState) "" else null)
     val sentence = goalText.goalSentence(model.fields, track)
 
     TooltipBox(

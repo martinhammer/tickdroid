@@ -1,11 +1,14 @@
 package com.martinhammer.tickdroid.ui.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -37,6 +40,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -50,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,12 +77,15 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.martinhammer.tickdroid.domain.Aggregate
 import com.martinhammer.tickdroid.domain.Comparison
 import com.martinhammer.tickdroid.domain.GoalDraft
 import com.martinhammer.tickdroid.domain.GoalDraftField
+import com.martinhammer.tickdroid.domain.GoalStanding
 import com.martinhammer.tickdroid.domain.GoalText
+import com.martinhammer.tickdroid.domain.GoalVersionResult
 import com.martinhammer.tickdroid.domain.PeriodUnit
 import com.martinhammer.tickdroid.domain.Track
 import com.martinhammer.tickdroid.domain.TrackType
@@ -92,6 +100,11 @@ import com.martinhammer.tickdroid.ui.common.FIX_THIS_GOAL
 import com.martinhammer.tickdroid.ui.common.GoalStatus
 import com.martinhammer.tickdroid.ui.common.MaxContentWidth
 import com.martinhammer.tickdroid.ui.common.NEW_GOAL
+import com.martinhammer.tickdroid.ui.common.NEXT_PERIOD_STARTS
+import com.martinhammer.tickdroid.ui.common.ON_A_FIXED_SCHEDULE
+import com.martinhammer.tickdroid.ui.common.ON_A_FIXED_SCHEDULE_TEXT
+import com.martinhammer.tickdroid.ui.common.WHEN_THE_GOAL_IS_MET
+import com.martinhammer.tickdroid.ui.common.WHEN_THE_GOAL_IS_MET_TEXT
 import com.martinhammer.tickdroid.ui.common.fixGoalOptionText
 import com.martinhammer.tickdroid.ui.entry.PlaceCircle
 import com.martinhammer.tickdroid.ui.entry.SignedNumberInput
@@ -131,6 +144,11 @@ internal class GoalFormContext(
     /** New goal after End goal: the earliest Start date. */
     val minSince: LocalDate?,
     val saving: Boolean,
+    /** The server has `goalsUntilMet`: Next period starts shows, and a 1-day Number goal can be in total. */
+    val untilMetSupported: Boolean,
+    /** Change goal: the current version's standing and counts, which know an untilMet goal's periods. */
+    val standing: GoalStanding?,
+    val results: Map<Long, GoalVersionResult>,
 )
 
 @Composable
@@ -150,7 +168,6 @@ internal fun GoalForm(
     val errors = context.errors
     val change = form.mode == GoalFormMode.Change
     val isCount = track.type == TrackType.YesNo || track.type == TrackType.Choice
-    val oneDay = draft.unit == PeriodUnit.Day && draft.count.trim() == "1"
     val requesters = remember { GoalDraftField.entries.associateWith { FocusRequester() } }
     LaunchedEffect(focusField) {
         if (focusField != null) {
@@ -200,21 +217,29 @@ internal fun GoalForm(
         if (track.type == TrackType.Number) {
             SectionLabel(label = "Aggregate")
             Spacer(Modifier.height(12.dp))
-            // Every 1 day is always an average: On average, both segments disabled (row 10a).
-            val shown = if (oneDay) Aggregate.Average else draft.aggregate
+            // Every 1 day starts On average and keeps its own choice; a server without untilMet
+            // goals refuses a day in total, so there both segments are disabled (row 10a). A goal
+            // that waits until it's met is always In total.
+            val shown = draft.shownAggregate
+            val canChoose = !draft.untilMet && (!draft.isOneDay || context.untilMetSupported)
             val choices = listOf(Aggregate.Sum to "In total", Aggregate.Average to "On average")
-            SingleChoiceSegmentedButtonRow(modifier = fieldWidth) {
+            SingleChoiceSegmentedButtonRow(
+                modifier = fieldWidth.focusRequester(requesters.getValue(GoalDraftField.Aggregate)).focusGroup(),
+            ) {
                 choices.forEachIndexed { index, (value, text) ->
                     SegmentedButton(
                         selected = shown == value,
-                        onClick = { onDraftChange(draft.copy(aggregate = value)) },
+                        onClick = { onDraftChange(draft.withAggregate(value)) },
                         shape = SegmentedButtonDefaults.itemShape(index = index, count = choices.size),
-                        enabled = !oneDay,
+                        enabled = canChoose,
                         modifier = Modifier.testTag("goalAggregate-${value.wire}"),
                     ) {
                         SegmentLabel(text, besideCheckMark = shown == value)
                     }
                 }
+            }
+            errors[GoalDraftField.Aggregate]?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -224,8 +249,9 @@ internal fun GoalForm(
         DropdownField(
             value = comparisonLabel(draft.comparison),
             choices = Comparison.entries.map { it to comparisonLabel(it) },
-            onSelect = { onDraftChange(draft.copy(comparison = it)) },
-            modifier = fieldWidth.testTag("goalComparison"),
+            onSelect = { onDraftChange(draft.withComparison(it)) },
+            error = errors[GoalDraftField.Comparison],
+            modifier = fieldWidth.focusRequester(requesters.getValue(GoalDraftField.Comparison)).testTag("goalComparison"),
         )
         Spacer(Modifier.height(16.dp))
 
@@ -238,7 +264,7 @@ internal fun GoalForm(
             listOf(GoalDraftField.Value to if (isCount) "Times" else label("Value"))
         }
         valueFields.forEach { (field, text) ->
-            val value = if (field == GoalDraftField.Value) draft.value else draft.value2
+            val value = if (field == GoalDraftField.Value) draft.shownValue(track) else draft.value2
             val set = { new: String ->
                 onDraftChange(if (field == GoalDraftField.Value) draft.copy(value = new) else draft.copy(value2 = new))
             }
@@ -249,10 +275,12 @@ internal fun GoalForm(
                 .testTag(if (field == GoalDraftField.Value) "goalValue" else "goalValue2")
             when {
                 // A 1-day Yes/No or Choice goal: a day has it or not (row 10a).
-                isCount && oneDay -> DropdownField(
+                // Within a day, a tick can only be wanted once.
+                isCount && draft.isOneDay -> DropdownField(
                     value = value.ifBlank { "" },
                     choices = listOf("1" to "1", "0" to "0"),
                     onSelect = set,
+                    enabled = !draft.timesFixed(track),
                     error = errors[field],
                     modifier = modifier,
                 )
@@ -293,14 +321,12 @@ internal fun GoalForm(
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
-
-        SentenceCard(
-            label = if (change) NEW_GOAL else null,
-            text = goalText.draftSentence(draft, track),
-            container = MaterialTheme.colorScheme.secondaryContainer,
-            modifier = fieldWidth.testTag("goalSentence"),
-        )
+        if (context.untilMetSupported) {
+            Spacer(Modifier.height(16.dp))
+            SectionLabel(label = NEXT_PERIOD_STARTS)
+            Spacer(Modifier.height(12.dp))
+            NextPeriodField(draft = draft, onDraftChange = onDraftChange, modifier = fieldWidth)
+        }
         Spacer(Modifier.height(24.dp))
 
         val period = draftPeriod(draft)
@@ -319,9 +345,20 @@ internal fun GoalForm(
             Spacer(Modifier.height(24.dp))
         }
 
+        // After every field it words, so nothing below it changes it (the web's order, T5).
+        SentenceCard(
+            label = if (change) NEW_GOAL else null,
+            text = goalText.draftSentence(draft, track),
+            container = MaterialTheme.colorScheme.secondaryContainer,
+            modifier = fieldWidth.testTag("goalSentence"),
+        )
+        Spacer(Modifier.height(24.dp))
+
         val currentSince = current?.version?.since
         if (change && current != null && currentSince != null &&
-            hasFinishedPeriod(current.fields.period, currentSince, context.today, context.firstDay)
+            hasFinishedPeriod(
+                current.fields.period, currentSince, context.today, context.firstDay, context.results[current.version.serverId],
+            )
         ) {
             val next = period ?: current.fields.period
             ChangeKindRow(
@@ -333,8 +370,10 @@ internal fun GoalForm(
             )
             ChangeKindRow(
                 selected = !form.fix,
-                title = goalText.newGoalOptionLabel(next),
-                text = goalText.newGoalOptionText(current.fields.period, currentSince, next, context.today, context.firstDay),
+                title = goalText.newGoalOptionLabel(next, current.fields.period),
+                text = goalText.newGoalOptionText(
+                    current.fields.period, currentSince, next, context.today, context.firstDay, context.standing,
+                ),
                 onClick = { onFixChange(false) },
                 modifier = fieldWidth.testTag("goalNewFromPeriod"),
             )
@@ -349,6 +388,41 @@ internal fun GoalForm(
             if (context.saving) ButtonSpinner() else Text(if (change) "Save" else ADD_GOAL)
         }
     }
+}
+
+/**
+ * Next period starts (T4): two segments, the chosen one's description under them. Only At least and
+ * Exactly can wait until they're met. The labels wrap rather than shrink or shorten, so both
+ * segments take the taller one's height: [IntrinsicSize.Min] and `fillMaxHeight`. That would also
+ * stretch a one-line row to the 48dp its touch targets reserve, taller than the Period row above
+ * it, so the space is reserved as padding instead (a tap still counts 48dp tall: Compose extends
+ * small targets itself).
+ */
+@Composable
+private fun NextPeriodField(draft: GoalDraft, onDraftChange: (GoalDraft) -> Unit, modifier: Modifier) {
+    val choices = listOf(false to ON_A_FIXED_SCHEDULE, true to WHEN_THE_GOAL_IS_MET)
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        SingleChoiceSegmentedButtonRow(modifier = modifier.height(IntrinsicSize.Min)) {
+            choices.forEachIndexed { index, (value, text) ->
+                SegmentedButton(
+                    selected = draft.untilMet == value,
+                    onClick = { onDraftChange(draft.withUntilMet(value)) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = choices.size),
+                    enabled = !value || draft.canWait,
+                    modifier = Modifier.fillMaxHeight().padding(vertical = 4.dp).testTag(if (value) "goalWhenMet" else "goalFixedSchedule"),
+                ) {
+                    SegmentLabel(text, besideCheckMark = draft.untilMet == value, wrap = true)
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+    Text(
+        if (draft.untilMet) WHEN_THE_GOAL_IS_MET_TEXT else ON_A_FIXED_SCHEDULE_TEXT,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("goalNextPeriodText"),
+    )
 }
 
 internal fun comparisonLabel(comparison: Comparison): String = when (comparison) {
@@ -381,20 +455,22 @@ private fun <T> DropdownField(
     onSelect: (T) -> Unit,
     modifier: Modifier,
     error: String? = null,
+    enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+    ExposedDropdownMenuBox(expanded = expanded && enabled, onExpandedChange = { expanded = it && enabled }) {
         OutlinedTextField(
             value = value,
             onValueChange = {},
             readOnly = true,
+            enabled = enabled,
             singleLine = true,
             isError = error != null,
             supportingText = error?.let { { Text(it) } },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            modifier = modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
             choices.forEach { (choice, text) ->
                 DropdownMenuItem(
                     text = { Text(text) },

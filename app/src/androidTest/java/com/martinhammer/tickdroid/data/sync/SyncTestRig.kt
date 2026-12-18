@@ -47,6 +47,7 @@ class SyncTestRig {
     @Volatile var notesAppend = false
     @Volatile var stats = false
     @Volatile var goals = false
+    @Volatile var goalsUntilMet = false
 
     /** The phone's today, as the sync layer sees it (stats are asked for as of this day). */
     @Volatile var today: LocalDate = LocalDate.of(2026, 10, 28)
@@ -89,7 +90,7 @@ class SyncTestRig {
         """{"ocs":{"meta":{"status":"ok","statuscode":200},"data":{"capabilities":""" +
             """{"tickbuddy":{"version":"1.3.0","apiVersion":1,"features":{"archivedTracks":$archivedTracks,""" +
             """"booleanSet":$booleanSet,"counterIncrement":$counterIncrement,"idempotencyKey":$idempotencyKey,""" +
-            """"notes":$notes,"notesAppend":$notesAppend,"stats":$stats,"goals":$goals}}}}}}""",
+            """"notes":$notes,"notesAppend":$notesAppend,"stats":$stats,"goals":$goals,"goalsUntilMet":$goalsUntilMet}}}}}}""",
     )
 
     /** Stores the flags above in [serverFeatures] straight away, as a pull would. */
@@ -105,6 +106,7 @@ class SyncTestRig {
                     "notesAppend" to notesAppend,
                     "stats" to stats,
                     "goals" to goals,
+                    "goalsUntilMet" to goalsUntilMet,
                 ),
             ),
         )
